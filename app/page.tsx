@@ -438,7 +438,7 @@ export default async function HomePage() {
                   Ask KisanMarket AI Before You Sell
                 </h2>
                 <p className="text-base text-[#D7E6DB] leading-relaxed">
-                  Get instant answers grounded in your district's current mandi trends and buyer demand—in Hindi, Marathi, or English.
+                  Get instant answers grounded in your district&apos;s current mandi trends and buyer demand—in Hindi, Marathi, or English.
                 </p>
                 <div className="space-y-2.5 pt-2">
                   {[

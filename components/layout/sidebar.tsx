@@ -14,6 +14,12 @@ import {
   Sprout,
   ShoppingBasket,
   Home,
+  CloudSun,
+  Landmark,
+  Mic,
+  Calendar,
+  CheckSquare,
+  Stethoscope,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -41,6 +47,12 @@ export function Sidebar({ className }: SidebarProps) {
     { label: "Sell Produce", href: "/sell-produce", icon: TrendingUp, badge: "List" },
     { label: "AI Assistant", href: "/ai-assistant", icon: Bot, badge: "AI" },
     { label: "Buyers & Deals", href: "/buyers-deals", icon: Users, badge: null },
+    { label: "Crop Doctor", href: "/crop-analysis", icon: Stethoscope, badge: "Safe AI" },
+    { label: "Weather Intelligence", href: "/weather", icon: CloudSun, badge: null },
+    { label: "Verified Schemes", href: "/schemes", icon: Landmark, badge: ".gov.in" },
+    { label: "Voice Assistant", href: "/voice-assistant", icon: Mic, badge: "MR/HI" },
+    { label: "Farm Calendar", href: "/calendar", icon: Calendar, badge: null },
+    { label: "Farm Tasks", href: "/tasks", icon: CheckSquare, badge: null },
     { label: "Profile & Settings", href: "/profile-settings", icon: Settings, badge: null },
   ];
 

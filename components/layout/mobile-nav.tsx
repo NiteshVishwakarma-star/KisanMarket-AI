@@ -16,6 +16,12 @@ import {
   MapPin,
   ShoppingBasket,
   Home,
+  CloudSun,
+  Landmark,
+  Mic,
+  Calendar,
+  CheckSquare,
+  Stethoscope,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -46,6 +52,12 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
     { label: "Sell Produce", href: "/sell-produce", icon: TrendingUp },
     { label: "AI Assistant", href: "/ai-assistant", icon: Bot },
     { label: "Buyers & Deals", href: "/buyers-deals", icon: Users },
+    { label: "Crop Doctor", href: "/crop-analysis", icon: Stethoscope },
+    { label: "Weather Intelligence", href: "/weather", icon: CloudSun },
+    { label: "Verified Schemes", href: "/schemes", icon: Landmark },
+    { label: "Voice Assistant", href: "/voice-assistant", icon: Mic },
+    { label: "Farm Calendar", href: "/calendar", icon: Calendar },
+    { label: "Farm Tasks", href: "/tasks", icon: CheckSquare },
     { label: "Profile & Settings", href: "/profile-settings", icon: Settings },
   ];
 

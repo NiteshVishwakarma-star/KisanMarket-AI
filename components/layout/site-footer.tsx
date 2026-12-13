@@ -66,20 +66,40 @@ export function SiteFooter() {
             </ul>
           </div>
 
-          {/* Categories */}
+          {/* Advisory & Farmer Tools */}
           <div className="space-y-3">
-            <h3 className="font-heading font-bold text-base text-white">Crop Categories</h3>
+            <h3 className="font-heading font-bold text-base text-white">Advisory &amp; Schemes</h3>
             <ul className="space-y-2.5 text-sm text-[#CDE0D2]">
-              {["Vegetables", "Fruits", "Grains", "Pulses", "Spices", "Cash Crops"].map((cat) => (
-                <li key={cat}>
-                  <Link
-                    href={`/marketplace?category=${encodeURIComponent(cat)}`}
-                    className="hover:text-white transition-colors"
-                  >
-                    {cat}
-                  </Link>
-                </li>
-              ))}
+              <li>
+                <Link href="/crop-analysis" className="hover:text-white transition-colors">
+                  AI Crop Doctor
+                </Link>
+              </li>
+              <li>
+                <Link href="/weather" className="hover:text-white transition-colors">
+                  Weather Alerts &amp; Forecast
+                </Link>
+              </li>
+              <li>
+                <Link href="/schemes" className="hover:text-white transition-colors">
+                  Verified Govt. Schemes
+                </Link>
+              </li>
+              <li>
+                <Link href="/voice-assistant" className="hover:text-white transition-colors">
+                  Voice Assistant (MR/HI/EN)
+                </Link>
+              </li>
+              <li>
+                <Link href="/kcc-application" className="hover:text-white transition-colors">
+                  KCC Credit Portal
+                </Link>
+              </li>
+              <li>
+                <Link href="/calendar" className="hover:text-white transition-colors">
+                  Farming Calendar &amp; Tasks
+                </Link>
+              </li>
             </ul>
           </div>
 

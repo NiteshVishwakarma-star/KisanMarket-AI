@@ -21,7 +21,18 @@ const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Marketplace", href: "/marketplace" },
   { label: "Crop Prices", href: "/market-prices" },
-  { label: "AI Farming Assistant", href: "/ai-assistant" },
+  { label: "Crop Doctor", href: "/crop-analysis" },
+  { label: "Weather", href: "/weather" },
+  { label: "Schemes", href: "/schemes" },
+  { label: "AI Assistant", href: "/ai-assistant" },
+];
+
+const ADVISORY_TOOL_LINKS = [
+  { label: "Voice Assistant (MR/HI/EN)", href: "/voice-assistant" },
+  { label: "KCC Application & Loan Calc", href: "/kcc-application" },
+  { label: "Scheme Eligibility Checker", href: "/schemes/eligibility-checker" },
+  { label: "Farming Calendar", href: "/calendar" },
+  { label: "Daily Farm Tasks", href: "/tasks" },
   { label: "About Us", href: "/about" },
 ];
 
@@ -30,17 +41,23 @@ export function SiteHeader() {
   const { user, isLoading, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setDropdownOpen(false);
       }
+      if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) {
+        setToolsOpen(false);
+      }
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setDropdownOpen(false);
+        setToolsOpen(false);
         setMobileOpen(false);
       }
     };
@@ -80,7 +97,7 @@ export function SiteHeader() {
         </Link>
 
         {/* Desktop Nav Links */}
-        <nav className="hidden lg:flex items-center gap-1" aria-label="Primary Navigation">
+        <nav className="hidden lg:flex items-center gap-0.5" aria-label="Primary Navigation">
           {NAV_LINKS.map((item) => {
             const active =
               item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -88,7 +105,7 @@ export function SiteHeader() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold whitespace-nowrap transition-colors ${
                   active
                     ? "bg-[#14452F] text-white"
                     : "text-[#1C241E] hover:bg-[#EFECE2] hover:text-[#14452F]"
@@ -98,6 +115,32 @@ export function SiteHeader() {
               </Link>
             );
           })}
+
+          <div className="relative" ref={toolsRef}>
+            <button
+              type="button"
+              onClick={() => setToolsOpen((v) => !v)}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold text-[#1C241E] hover:bg-[#EFECE2] hover:text-[#14452F] whitespace-nowrap transition-colors"
+              aria-expanded={toolsOpen}
+            >
+              <span>More Tools</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            {toolsOpen && (
+              <div className="absolute left-0 mt-2 w-60 bg-white border border-[#DFD9C8] rounded-2xl shadow-lg py-2 z-50">
+                {ADVISORY_TOOL_LINKS.map((tool) => (
+                  <Link
+                    key={tool.href}
+                    href={tool.href}
+                    onClick={() => setToolsOpen(false)}
+                    className="block px-4 py-2 text-sm font-medium text-[#1C241E] hover:bg-[#F7F5EE] hover:text-[#14452F]"
+                  >
+                    {tool.label}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </nav>
 
         {/* Right Actions: Auth / User Profile + Mobile Toggle */}
@@ -254,6 +297,19 @@ export function SiteHeader() {
                   </Link>
                 );
               })}
+
+              <div className="pt-2 border-t border-[#DFD9C8]/70 space-y-1">
+                {ADVISORY_TOOL_LINKS.map((tool) => (
+                  <Link
+                    key={tool.href}
+                    href={tool.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="block px-4 py-2.5 rounded-xl text-sm font-semibold text-[#1C241E] hover:bg-[#EFECE2]"
+                  >
+                    {tool.label}
+                  </Link>
+                ))}
+              </div>
 
               {user && (
                 <>
