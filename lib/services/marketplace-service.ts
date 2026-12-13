@@ -3,7 +3,19 @@ import {
   MarketplaceProduct,
   MarketplaceResponse,
   ProductInquiryPayload,
+  UpdateMarketplaceListingPayload,
 } from "@/lib/types/marketplace";
+
+export class DuplicateListingError extends Error {
+  code = "DUPLICATE_LISTING" as const;
+  existingProduct?: MarketplaceProduct;
+
+  constructor(message: string, existingProduct?: MarketplaceProduct) {
+    super(message);
+    this.name = "DuplicateListingError";
+    this.existingProduct = existingProduct;
+  }
+}
 
 export function buildMarketplaceQueryString(filters: MarketplaceFilters): string {
   const params = new URLSearchParams();
@@ -75,16 +87,47 @@ export const marketplaceService = {
     return { product: data.product, related: data.related || [] };
   },
 
-  async getMyListings(): Promise<MarketplaceProduct[]> {
-    const res = await fetch(`/api/marketplace?mine=true&limit=20`, {
+  async getMyListings(status: "all" | "active" | "paused" | "sold" = "all"): Promise<MarketplaceProduct[]> {
+    const params = new URLSearchParams({ mine: "true", limit: "48" });
+    if (status && status !== "all") {
+      params.set("status", status);
+    }
+    const res = await fetch(`/api/marketplace?${params.toString()}`, {
       method: "GET",
       cache: "no-store",
     });
     const data = await res.json();
     if (!res.ok || !data.success) {
-      return [];
+      throw new Error(data.error || "Unable to load your produce listings.");
     }
     return data.products || [];
+  },
+
+  async updateListing(
+    id: string,
+    payload: UpdateMarketplaceListingPayload
+  ): Promise<{ success: boolean; product: MarketplaceProduct; message?: string }> {
+    const res = await fetch(`/api/marketplace/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (res.status === 409 && data.code === "DUPLICATE_LISTING") {
+      throw new DuplicateListingError(
+        data.error ||
+          "You already have an active listing with these details. Would you like to update your existing listing?",
+        data.existingProduct
+      );
+    }
+    if (!res.ok || !data.success || !data.product) {
+      throw new Error(data.error || "Unable to save listing changes.");
+    }
+    return {
+      success: true,
+      product: data.product as MarketplaceProduct,
+      message: data.message,
+    };
   },
 
   async submitInquiry(payload: ProductInquiryPayload): Promise<{ success: boolean; message: string }> {

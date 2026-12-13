@@ -14,9 +14,11 @@ import { BuyerMatches } from "@/components/dashboard/buyer-matches";
 import { MarketAlertCard } from "@/components/dashboard/market-alert";
 import { mandiService } from "@/lib/services/mandi-service";
 import { buyerService } from "@/lib/services/buyer-service";
-import { sellService, SellListing } from "@/lib/services/sell-service";
+import { marketplaceService } from "@/lib/services/marketplace-service";
+import { EditListingModal } from "@/components/marketplace/edit-listing-modal";
 import { useAuth } from "@/lib/auth-context";
 import { Mandi, Buyer, HistoricalPrice } from "@/lib/types";
+import { MarketplaceProduct } from "@/lib/types/marketplace";
 import {
   MOCK_CURRENT_PRODUCE,
   MOCK_MARKETS,
@@ -25,7 +27,7 @@ import {
   MOCK_BUYERS,
   MOCK_MARKET_ALERT,
 } from "@/lib/mock-data";
-import { ArrowRight, Store } from "lucide-react";
+import { ArrowRight, Store, Pencil } from "lucide-react";
 
 export default function FarmerDashboardPage() {
   const { user } = useAuth();
@@ -35,7 +37,8 @@ export default function FarmerDashboardPage() {
   const [markets, setMarkets] = useState<Mandi[]>(MOCK_MARKETS as Mandi[]);
   const [buyers, setBuyers] = useState<Buyer[]>(MOCK_BUYERS as Buyer[]);
   const [historyData, setHistoryData] = useState<HistoricalPrice[]>(MOCK_PRICE_TRENDS);
-  const [userListings, setUserListings] = useState<SellListing[]>([]);
+  const [userListings, setUserListings] = useState<MarketplaceProduct[]>([]);
+  const [editingListing, setEditingListing] = useState<MarketplaceProduct | null>(null);
 
   const farmerData = {
     id: `FARMER-${user?.user_id || "GUEST"}`,
@@ -70,10 +73,8 @@ export default function FarmerDashboardPage() {
       ]);
 
       try {
-        const listingsRes = await sellService.getListings();
-        if (listingsRes && listingsRes.listings) {
-          setUserListings(listingsRes.listings);
-        }
+        const myProducts = await marketplaceService.getMyListings("all");
+        setUserListings(myProducts);
       } catch {
         // Non-fatal
       }
@@ -126,11 +127,19 @@ export default function FarmerDashboardPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-4 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-[#1C241E]">Active Crop Lots</h2>
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#EFECE2] text-[#14452F] border border-[#DFD9C8]">
-                  {userListings.length > 0 ? `${userListings.length} Saved Lots` : "1 Reference Lot"}
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-[#1C241E]">My Crop Lots</h2>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#EFECE2] text-[#14452F] border border-[#DFD9C8]">
+                    {userListings.length > 0 ? `${userListings.length} Lots` : "1 Reference Lot"}
+                  </span>
+                  <Link
+                    href="/my-listings"
+                    className="text-xs font-bold text-[#14452F] hover:underline"
+                  >
+                    Manage All
+                  </Link>
+                </div>
               </div>
 
               {userListings.length > 0 ? (
@@ -140,25 +149,43 @@ export default function FarmerDashboardPage() {
                       key={item.id}
                       className="p-4 bg-white border border-[#DFD9C8] rounded-2xl shadow-2xs space-y-2"
                     >
-                      <div className="flex justify-between items-center">
-                        <span className="font-bold text-[#1C241E] text-sm">{item.crop}</span>
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#EFECE2] text-[#14452F] border border-[#DFD9C8]">
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="font-bold text-[#1C241E] text-sm truncate">{item.name}</span>
+                        <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#EFECE2] text-[#14452F] border border-[#DFD9C8] shrink-0">
                           {item.status}
                         </span>
                       </div>
                       <p className="text-xs text-[#4A564D] tabular-nums">
                         Quantity:{" "}
-                        <span className="font-semibold text-[#1C241E]">{item.quantity_kg} kg</span>
-                      </p>
-                      <p className="text-xs text-[#4A564D] tabular-nums">
-                        Target Price:{" "}
-                        <span className="font-semibold text-[#2E7D32]">
-                          ₹{item.expected_price}/kg
+                        <span className="font-semibold text-[#1C241E]">
+                          {Number(item.quantity_available).toLocaleString("en-IN")} {item.unit}
                         </span>
                       </p>
-                      <p className="text-xs text-[#4A564D]">
-                        {item.mandi_location} • {item.selling_date}
+                      <p className="text-xs text-[#4A564D] tabular-nums">
+                        Asking Price:{" "}
+                        <span className="font-semibold text-[#2E7D32]">
+                          ₹{Number(item.price_per_unit).toLocaleString("en-IN")}/{item.unit}
+                        </span>
                       </p>
+                      <p className="text-xs text-[#4A564D] truncate">
+                        {item.district}, {item.state}
+                      </p>
+                      <div className="pt-2 border-t border-[#EFECE2] flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingListing(item)}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-[#14452F] hover:underline"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Edit</span>
+                        </button>
+                        <Link
+                          href={`/marketplace/${item.id}`}
+                          className="text-xs font-semibold text-[#2E7D32] hover:underline"
+                        >
+                          View Details →
+                        </Link>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -186,6 +213,20 @@ export default function FarmerDashboardPage() {
           </footer>
         </main>
       </div>
+
+      {editingListing && (
+        <EditListingModal
+          key={editingListing.id}
+          product={editingListing}
+          onClose={() => setEditingListing(null)}
+          onSaved={(updated) => {
+            setUserListings((prev) =>
+              prev.map((row) => (row.id === updated.id ? updated : row))
+            );
+            setEditingListing(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -22,6 +22,7 @@ import {
   Calendar,
   CheckSquare,
   Stethoscope,
+  Package,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -50,6 +51,7 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
     { label: "Market Prices", href: "/market-prices", icon: Store },
     { label: "AI Recommendations", href: "/ai-recommendations", icon: Sparkles },
     { label: "Sell Produce", href: "/sell-produce", icon: TrendingUp },
+    { label: "My Listings", href: "/my-listings", icon: Package },
     { label: "AI Assistant", href: "/ai-assistant", icon: Bot },
     { label: "Buyers & Deals", href: "/buyers-deals", icon: Users },
     { label: "Crop Doctor", href: "/crop-analysis", icon: Stethoscope },

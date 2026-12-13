@@ -20,6 +20,7 @@ import {
   Calendar,
   CheckSquare,
   Stethoscope,
+  Package,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -45,6 +46,7 @@ export function Sidebar({ className }: SidebarProps) {
     { label: "Market Prices", href: "/market-prices", icon: Store, badge: "APMC" },
     { label: "AI Recommendations", href: "/ai-recommendations", icon: Sparkles, badge: null },
     { label: "Sell Produce", href: "/sell-produce", icon: TrendingUp, badge: "List" },
+    { label: "My Listings", href: "/my-listings", icon: Package, badge: "Manage" },
     { label: "AI Assistant", href: "/ai-assistant", icon: Bot, badge: "AI" },
     { label: "Buyers & Deals", href: "/buyers-deals", icon: Users, badge: null },
     { label: "Crop Doctor", href: "/crop-analysis", icon: Stethoscope, badge: "Safe AI" },

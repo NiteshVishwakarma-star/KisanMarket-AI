@@ -1,40 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase-server";
 import { ProductCategory, ProductUnit } from "@/lib/types/marketplace";
+import {
+  DUPLICATE_LISTING_MESSAGE,
+  findDuplicateActiveListing,
+  resolveDefaultCropImage,
+  VALID_CATEGORIES,
+  VALID_MANAGED_STATUSES,
+  VALID_UNITS,
+  validateListingPatch,
+} from "@/lib/marketplace/listing-validation";
 
-const VALID_CATEGORIES: ProductCategory[] = [
-  "Vegetables",
-  "Fruits",
-  "Grains",
-  "Pulses",
-  "Spices",
-  "Cash Crops",
-];
-
-const VALID_UNITS: ProductUnit[] = ["kg", "quintal", "ton"];
+const PRODUCT_SELECT_COLUMNS =
+  "id, seller_id, seller_name, name, crop_name, category, variety, description, price_per_unit, unit, quantity_available, quality_grade, freshness, is_organic, state, district, city_village, mandi_reference, harvest_date, image_url, is_featured, views_count, status, idempotency_key, created_at, updated_at";
 
 function sanitizeSearch(raw: string): string {
   return raw.replace(/[,()%*\\]/g, " ").trim();
-}
-
-function resolveDefaultCropImage(cropName: string, category: string): string {
-  const lower = cropName.toLowerCase();
-  if (lower.includes("onion")) return "/images/crops/red-onion.jpg";
-  if (lower.includes("tomato")) return "/images/crops/tomato.jpg";
-  if (lower.includes("potato")) return "/images/crops/potato.jpg";
-  if (lower.includes("banana")) return "/images/crops/banana.jpg";
-  if (lower.includes("wheat") || lower.includes("rice") || category === "Grains") {
-    return "/images/crops/wheat.jpg";
-  }
-  if (lower.includes("tur") || lower.includes("dal") || category === "Pulses") {
-    return "/images/crops/pulses.jpg";
-  }
-  if (lower.includes("turmeric") || lower.includes("haldi") || category === "Spices") {
-    return "/images/crops/turmeric.jpg";
-  }
-  if (lower.includes("cotton")) return "/images/crops/cotton.jpg";
-  if (lower.includes("soybean")) return "/images/crops/soybean.jpg";
-  return "/images/crops/hero-market.jpg";
 }
 
 export async function GET(request: NextRequest) {
@@ -87,10 +68,7 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("marketplace_products")
-      .select(
-        "id, seller_id, seller_name, name, crop_name, category, variety, description, price_per_unit, unit, quantity_available, quality_grade, freshness, is_organic, state, district, city_village, mandi_reference, harvest_date, image_url, is_featured, views_count, status, created_at, updated_at",
-        { count: "exact" }
-      );
+      .select(PRODUCT_SELECT_COLUMNS, { count: "exact" });
 
     if (mine) {
       const {
@@ -102,7 +80,15 @@ export async function GET(request: NextRequest) {
           { status: 401 }
         );
       }
-      query = query.eq("seller_id", user.id);
+      query = query.eq("seller_id", user.id).neq("status", "archived");
+      const statusFilter = (sp.get("status") || "").trim().toLowerCase();
+      if (
+        statusFilter &&
+        statusFilter !== "all" &&
+        (VALID_MANAGED_STATUSES as readonly string[]).includes(statusFilter)
+      ) {
+        query = query.eq("status", statusFilter);
+      }
     } else {
       query = query.eq("status", "active");
     }
@@ -320,34 +306,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    const body = (await request.json()) as Record<string, unknown>;
+    const validation = validateListingPatch(body, {
+      requireCoreFields: true,
+      effectiveStatus: "active",
+    });
 
-    const name = String(body.name || body.crop || "").trim();
-    const cropName = String(body.crop_name || body.crop || name).trim();
-    const category = VALID_CATEGORIES.includes(body.category) ? body.category : "Vegetables";
-    const unit: ProductUnit = VALID_UNITS.includes(body.unit) ? body.unit : "kg";
-    const pricePerUnit = Number(body.price_per_unit ?? body.expected_price);
-    const quantityAvailable = Number(body.quantity_available ?? body.quantity_kg);
-
-    if (!name || !cropName) {
-      return NextResponse.json(
-        { success: false, error: "Product and crop name are required." },
-        { status: 400 }
-      );
+    if (!validation.ok) {
+      return NextResponse.json({ success: false, error: validation.error }, { status: 400 });
     }
 
-    if (!Number.isFinite(pricePerUnit) || pricePerUnit <= 0) {
-      return NextResponse.json(
-        { success: false, error: "Expected price must be greater than zero." },
-        { status: 400 }
-      );
-    }
+    const v = validation.patch;
+    const rawIdempotency =
+      body.idempotency_key ?? request.headers.get("x-idempotency-key") ?? "";
+    const idempotencyKey = String(rawIdempotency).trim().slice(0, 128) || null;
 
-    if (!Number.isFinite(quantityAvailable) || quantityAvailable <= 0) {
-      return NextResponse.json(
-        { success: false, error: "Available quantity must be greater than zero." },
-        { status: 400 }
-      );
+    // 1. Request idempotency check prevents duplicate inserts on double-clicks or retries
+    if (idempotencyKey) {
+      const { data: existingByKey } = await supabase
+        .from("marketplace_products")
+        .select(PRODUCT_SELECT_COLUMNS)
+        .eq("seller_id", user.id)
+        .eq("idempotency_key", idempotencyKey)
+        .neq("status", "archived")
+        .maybeSingle();
+
+      if (existingByKey) {
+        return NextResponse.json(
+          { success: true, product: existingByKey, idempotent: true },
+          { status: 200 }
+        );
+      }
     }
 
     const { data: profile } = await supabase
@@ -361,15 +350,50 @@ export async function POST(request: NextRequest) {
       user.user_metadata?.full_name ||
       (user.email ? user.email.split("@")[0] : "Verified Farmer");
 
-    const state = String(body.state || profile?.state || "Maharashtra").trim();
-    const district = String(body.district || profile?.district || "Nashik").trim();
-    const cityVillage = String(body.city_village || profile?.village || "").trim();
-    const qualityGrade = String(body.quality_grade || "Grade A").trim();
-    const freshness = String(body.freshness || "Fresh Harvest").trim();
+    const state = String(v.state || profile?.state || "Maharashtra").trim();
+    const district = String(v.district || profile?.district || "Nashik").trim();
+    const cityVillage = String(
+      v.city_village !== undefined ? v.city_village : profile?.village || ""
+    ).trim();
+    const qualityGrade = String(v.quality_grade || "Grade A").trim();
+    const freshness = String(v.freshness || "Fresh Harvest").trim();
     const isOrganic =
-      typeof body.is_organic === "boolean"
-        ? body.is_organic
+      typeof v.is_organic === "boolean"
+        ? v.is_organic
         : qualityGrade.toLowerCase().includes("organic");
+    const name = v.name!;
+    const cropName = v.crop_name!;
+    const category = v.category || "Vegetables";
+    const variety = v.variety || "";
+    const pricePerUnit = v.price_per_unit!;
+    const quantityAvailable = v.quantity_available!;
+    const unit = v.unit || "kg";
+
+    const candidateFingerprint = {
+      crop_name: cropName,
+      variety,
+      price_per_unit: pricePerUnit,
+      quantity_available: quantityAvailable,
+      unit,
+      quality_grade: qualityGrade,
+      state,
+      district,
+      city_village: cityVillage,
+    };
+
+    // 2. Server-side duplicate detection across active listings of the authenticated farmer
+    const duplicate = await findDuplicateActiveListing(supabase, user.id, candidateFingerprint);
+    if (duplicate) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "DUPLICATE_LISTING",
+          error: DUPLICATE_LISTING_MESSAGE,
+          existingProduct: duplicate,
+        },
+        { status: 409 }
+      );
+    }
 
     const insertPayload = {
       seller_id: user.id,
@@ -377,9 +401,9 @@ export async function POST(request: NextRequest) {
       name,
       crop_name: cropName,
       category,
-      variety: String(body.variety || "").trim(),
+      variety,
       description: String(
-        body.description ||
+        v.description ||
           `${name} harvested and graded (${qualityGrade}) available for direct buyer procurement near ${district}, ${state}.`
       ).trim(),
       price_per_unit: pricePerUnit,
@@ -391,20 +415,54 @@ export async function POST(request: NextRequest) {
       state,
       district,
       city_village: cityVillage,
-      mandi_reference: String(body.mandi_reference || body.mandi_location || "").trim(),
-      harvest_date: body.harvest_date || null,
-      image_url: String(body.image_url || "").trim() || resolveDefaultCropImage(cropName, category),
+      mandi_reference: String(v.mandi_reference || "").trim(),
+      harvest_date: v.harvest_date ?? null,
+      image_url: String(v.image_url || "").trim() || resolveDefaultCropImage(cropName, category),
       is_featured: false,
+      idempotency_key: idempotencyKey,
       status: "active",
     };
 
     const { data: created, error: insertError } = await supabase
       .from("marketplace_products")
       .insert(insertPayload)
-      .select()
+      .select(PRODUCT_SELECT_COLUMNS)
       .single();
 
     if (insertError) {
+      // Handle race-condition PostgreSQL unique constraint violations gracefully
+      if (insertError.code === "23505") {
+        if (idempotencyKey) {
+          const { data: retryRow } = await supabase
+            .from("marketplace_products")
+            .select(PRODUCT_SELECT_COLUMNS)
+            .eq("seller_id", user.id)
+            .eq("idempotency_key", idempotencyKey)
+            .neq("status", "archived")
+            .maybeSingle();
+          if (retryRow) {
+            return NextResponse.json(
+              { success: true, product: retryRow, idempotent: true },
+              { status: 200 }
+            );
+          }
+        }
+        const existingConflict = await findDuplicateActiveListing(
+          supabase,
+          user.id,
+          candidateFingerprint
+        );
+        return NextResponse.json(
+          {
+            success: false,
+            code: "DUPLICATE_LISTING",
+            error: DUPLICATE_LISTING_MESSAGE,
+            ...(existingConflict ? { existingProduct: existingConflict } : {}),
+          },
+          { status: 409 }
+        );
+      }
+
       console.error("Insert marketplace product error:", insertError.message);
       return NextResponse.json(
         { success: false, error: "Could not save produce listing. Please check your inputs." },

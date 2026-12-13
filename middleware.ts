@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabaseServerEnv } from '@/lib/supabase-server';
 
 const AUTH_PAGES = ['/login', '/signup'];
-const PROTECTED_ROUTES = ['/dashboard', '/sell-produce', '/ai-recommendations', '/profile-settings'];
+const PROTECTED_ROUTES = ['/dashboard', '/sell-produce', '/my-listings', '/ai-recommendations', '/profile-settings'];
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({

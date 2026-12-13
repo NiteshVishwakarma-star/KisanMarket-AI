@@ -33,9 +33,31 @@ export interface MarketplaceProduct {
   image_url: string;
   is_featured: boolean;
   views_count: number;
-  status: "active" | "sold" | "paused";
+  idempotency_key?: string | null;
+  status: "active" | "sold" | "paused" | "archived";
   created_at: string;
   updated_at: string;
+}
+
+export interface UpdateMarketplaceListingPayload {
+  name?: string;
+  crop_name?: string;
+  category?: ProductCategory;
+  variety?: string;
+  description?: string;
+  price_per_unit?: number;
+  unit?: ProductUnit;
+  quantity_available?: number;
+  quality_grade?: string;
+  freshness?: string;
+  is_organic?: boolean;
+  state?: string;
+  district?: string;
+  city_village?: string;
+  mandi_reference?: string;
+  harvest_date?: string | null;
+  image_url?: string;
+  status?: "active" | "sold" | "paused";
 }
 
 export interface MarketplaceFilters {

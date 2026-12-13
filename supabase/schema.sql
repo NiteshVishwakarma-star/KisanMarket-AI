@@ -127,7 +127,8 @@ CREATE TABLE IF NOT EXISTS public.marketplace_products (
   image_url TEXT NOT NULL DEFAULT '/images/crops/red-onion.jpg',
   is_featured BOOLEAN NOT NULL DEFAULT false,
   views_count INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'sold', 'paused')),
+  idempotency_key TEXT,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'sold', 'paused', 'archived')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -137,6 +138,24 @@ CREATE INDEX IF NOT EXISTS idx_marketplace_products_location ON public.marketpla
 CREATE INDEX IF NOT EXISTS idx_marketplace_products_price ON public.marketplace_products(price_per_unit);
 CREATE INDEX IF NOT EXISTS idx_marketplace_products_created ON public.marketplace_products(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_marketplace_products_crop ON public.marketplace_products(crop_name);
+CREATE INDEX IF NOT EXISTS idx_marketplace_products_seller_status ON public.marketplace_products(seller_id, status, updated_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_products_unique_active_lot
+  ON public.marketplace_products (
+    seller_id,
+    lower(trim(crop_name)),
+    lower(trim(coalesce(variety, ''))),
+    price_per_unit,
+    quantity_available,
+    unit,
+    lower(trim(quality_grade)),
+    lower(trim(state)),
+    lower(trim(district)),
+    lower(trim(coalesce(city_village, '')))
+  )
+  WHERE seller_id IS NOT NULL AND status = 'active';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_products_seller_idempotency
+  ON public.marketplace_products (seller_id, idempotency_key)
+  WHERE seller_id IS NOT NULL AND idempotency_key IS NOT NULL;
 
 ALTER TABLE public.marketplace_products ENABLE ROW LEVEL SECURITY;
 

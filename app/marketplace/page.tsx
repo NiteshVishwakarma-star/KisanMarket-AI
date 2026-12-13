@@ -12,12 +12,15 @@ import {
   Sprout,
   ChevronLeft,
   ChevronRight,
+  CheckCircle2,
 } from "lucide-react";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { ProductCard, ProductCardSkeleton } from "@/components/marketplace/product-card";
 import { MarketplaceFilterPanel } from "@/components/marketplace/marketplace-filters";
+import { EditListingModal } from "@/components/marketplace/edit-listing-modal";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth-context";
 import {
   buildMarketplaceQueryString,
   marketplaceService,
@@ -65,6 +68,7 @@ function parseFiltersFromSearchParams(sp: URLSearchParams): MarketplaceFilters {
 function MarketplaceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { user } = useAuth();
 
   const [appliedFilters, setAppliedFilters] = useState<MarketplaceFilters>(() =>
     parseFiltersFromSearchParams(searchParams)
@@ -82,6 +86,8 @@ function MarketplaceContent() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
+  const [editingProduct, setEditingProduct] = useState<MarketplaceProduct | null>(null);
+  const [updateNotice, setUpdateNotice] = useState<string>("");
 
   const facetsLoadedRef = useRef(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -470,6 +476,22 @@ function MarketplaceContent() {
 
           {/* Product Results Column */}
           <div className="flex-1 w-full space-y-6">
+            {updateNotice && (
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 text-sm font-medium text-[#14452F]">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-[#2E7D32] shrink-0" />
+                  <span>{updateNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setUpdateNotice("")}
+                  className="text-xs font-bold underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
             {error && (
               <div className="p-6 rounded-2xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3">
@@ -521,7 +543,12 @@ function MarketplaceContent() {
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                   {products.map((product) => (
-                    <ProductCard key={product.id} product={product} />
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      currentUserId={user?.user_id}
+                      onEditClick={(p) => setEditingProduct(p)}
+                    />
                   ))}
                 </div>
 
@@ -605,6 +632,22 @@ function MarketplaceContent() {
             />
           </div>
         </div>
+      )}
+
+      {editingProduct && (
+        <EditListingModal
+          key={editingProduct.id}
+          product={editingProduct}
+          onClose={() => setEditingProduct(null)}
+          onSaved={(updated, message) => {
+            setProducts((prev) =>
+              prev.map((item) => (item.id === updated.id ? updated : item))
+            );
+            setEditingProduct(null);
+            setUpdateNotice(message);
+            void fetchProducts(appliedFilters);
+          }}
+        />
       )}
 
       <SiteFooter />

@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   ChevronDown,
   PlusCircle,
+  Package,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -195,6 +196,14 @@ export function SiteHeader() {
                       <span>Farmer Dashboard</span>
                     </Link>
                     <Link
+                      href="/my-listings"
+                      onClick={() => setDropdownOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#1C241E] hover:bg-[#F7F5EE]"
+                    >
+                      <Package className="w-4 h-4 text-[#2E7D32]" />
+                      <span>My Produce Listings</span>
+                    </Link>
+                    <Link
                       href="/profile-settings"
                       onClick={() => setDropdownOpen(false)}
                       className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#1C241E] hover:bg-[#F7F5EE]"
@@ -329,6 +338,14 @@ export function SiteHeader() {
                     >
                       <PlusCircle className="w-5 h-5 text-[#2E7D32]" />
                       <span>Sell Crop Produce</span>
+                    </Link>
+                    <Link
+                      href="/my-listings"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-3 rounded-xl text-base font-semibold text-[#14452F] bg-white border border-[#DFD9C8]"
+                    >
+                      <Package className="w-5 h-5 text-[#14452F]" />
+                      <span>My Produce Listings</span>
                     </Link>
                     <Link
                       href="/profile-settings"

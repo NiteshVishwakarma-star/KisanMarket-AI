@@ -16,10 +16,15 @@ import {
   Store,
   UserCheck,
   AlertCircle,
+  Pencil,
+  PauseCircle,
+  PlayCircle,
+  CheckCheck,
 } from "lucide-react";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { ProductCard } from "@/components/marketplace/product-card";
+import { EditListingModal } from "@/components/marketplace/edit-listing-modal";
 import { Button } from "@/components/ui/button";
 import { marketplaceService } from "@/lib/services/marketplace-service";
 import { MarketplaceProduct } from "@/lib/types/marketplace";
@@ -38,6 +43,10 @@ export default function ProductDetailPage({
   const [related, setRelated] = useState<MarketplaceProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [editingOpen, setEditingOpen] = useState(false);
+  const [ownerBusy, setOwnerBusy] = useState(false);
+  const [ownerNotice, setOwnerNotice] = useState("");
+  const [ownerError, setOwnerError] = useState("");
 
   // Inquiry form state
   const [buyerName, setBuyerName] = useState("");
@@ -65,6 +74,12 @@ export default function ProductDetailPage({
         if (active) {
           setProduct(res.product);
           setRelated(res.related);
+          if (
+            typeof window !== "undefined" &&
+            new URLSearchParams(window.location.search).get("edit") === "1"
+          ) {
+            setEditingOpen(true);
+          }
         }
       } catch (err: unknown) {
         if (active) {
@@ -79,6 +94,32 @@ export default function ProductDetailPage({
       active = false;
     };
   }, [id]);
+
+  const isOwner = Boolean(
+    user?.user_id && product?.seller_id && user.user_id === product.seller_id
+  );
+
+  const handleOwnerStatusUpdate = async (nextStatus: "active" | "paused" | "sold") => {
+    if (!product || !isOwner || ownerBusy) return;
+    setOwnerBusy(true);
+    setOwnerError("");
+    setOwnerNotice("");
+    try {
+      const res = await marketplaceService.updateListing(product.id, { status: nextStatus });
+      setProduct(res.product);
+      setOwnerNotice(
+        nextStatus === "sold"
+          ? "Listing marked as Sold."
+          : nextStatus === "paused"
+            ? "Listing paused."
+            : "Listing reactivated."
+      );
+    } catch (err: unknown) {
+      setOwnerError(err instanceof Error ? err.message : "Unable to update listing status.");
+    } finally {
+      setOwnerBusy(false);
+    }
+  };
 
   const handleInquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -234,6 +275,100 @@ export default function ProductDetailPage({
 
               {/* Right Column: Complete Specs + Inquiry Action */}
               <div className="lg:col-span-6 space-y-6">
+                {isOwner && (
+                  <div className="bg-white border-2 border-[#14452F]/25 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-bold uppercase tracking-wide text-[#14452F]">
+                          Owner Listing Controls
+                        </span>
+                        <p className="text-xs text-[#4A564D]">
+                          Status:{" "}
+                          <strong className="uppercase text-[#1C241E]">{product.status}</strong> •
+                          Last updated{" "}
+                          {new Date(product.updated_at).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </p>
+                      </div>
+                      <Link
+                        href="/my-listings"
+                        className="text-xs font-bold text-[#14452F] hover:underline"
+                      >
+                        Manage All My Listings →
+                      </Link>
+                    </div>
+
+                    {ownerNotice && (
+                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[#14452F]">
+                        {ownerNotice}
+                      </div>
+                    )}
+                    {ownerError && (
+                      <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-[#B91C1C]">
+                        {ownerError}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={ownerBusy}
+                        onClick={() => setEditingOpen(true)}
+                        className="h-9 px-3.5 rounded-xl bg-[#14452F] hover:bg-[#0E3423] text-white text-xs font-semibold gap-1.5"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit Listing</span>
+                      </Button>
+
+                      {product.status === "active" && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={ownerBusy}
+                          onClick={() => handleOwnerStatusUpdate("paused")}
+                          className="h-9 px-3.5 rounded-xl border-[#DFD9C8] text-[#92400E] text-xs font-semibold gap-1.5"
+                        >
+                          <PauseCircle className="w-3.5 h-3.5" />
+                          <span>Pause</span>
+                        </Button>
+                      )}
+
+                      {(product.status === "paused" || product.status === "sold") && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={ownerBusy}
+                          onClick={() => handleOwnerStatusUpdate("active")}
+                          className="h-9 px-3.5 rounded-xl border-emerald-300 text-[#14452F] text-xs font-semibold gap-1.5"
+                        >
+                          <PlayCircle className="w-3.5 h-3.5" />
+                          <span>Reactivate</span>
+                        </Button>
+                      )}
+
+                      {product.status !== "sold" && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={ownerBusy}
+                          onClick={() => handleOwnerStatusUpdate("sold")}
+                          className="h-9 px-3.5 rounded-xl border-[#DFD9C8] text-[#1C241E] text-xs font-semibold gap-1.5"
+                        >
+                          <CheckCheck className="w-3.5 h-3.5 text-[#2E7D32]" />
+                          <span>Mark as Sold</span>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div className="bg-white border border-[#DFD9C8] rounded-3xl p-6 sm:p-7 space-y-6">
                   <div className="space-y-2">
                     <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#14452F]">
@@ -449,6 +584,19 @@ export default function ProductDetailPage({
           </>
         )}
       </main>
+
+      {editingOpen && product && isOwner && (
+        <EditListingModal
+          key={product.id}
+          product={product}
+          onClose={() => setEditingOpen(false)}
+          onSaved={(updated, message) => {
+            setProduct(updated);
+            setEditingOpen(false);
+            setOwnerNotice(message);
+          }}
+        />
+      )}
 
       <SiteFooter />
     </div>

@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { DuplicateListingError } from "@/lib/services/marketplace-service";
 import { MarketplaceProduct, ProductCategory, ProductUnit } from "@/lib/types/marketplace";
 
 export interface SellListing {
@@ -29,6 +30,7 @@ export interface CreateMarketplaceSellPayload {
   district?: string;
   city_village?: string;
   description?: string;
+  idempotency_key?: string;
 }
 
 export const sellService = {
@@ -54,10 +56,18 @@ export const sellService = {
         district: data.district,
         city_village: data.city_village,
         description: data.description,
+        idempotency_key: data.idempotency_key,
       }),
     });
 
     const supabaseResult = await res.json();
+    if (res.status === 409 && supabaseResult.code === "DUPLICATE_LISTING") {
+      throw new DuplicateListingError(
+        supabaseResult.error ||
+          "You already have an active listing with these details. Would you like to update your existing listing?",
+        supabaseResult.existingProduct
+      );
+    }
     if (!res.ok || !supabaseResult.success) {
       throw new Error(supabaseResult.error || "Failed to publish listing to marketplace.");
     }

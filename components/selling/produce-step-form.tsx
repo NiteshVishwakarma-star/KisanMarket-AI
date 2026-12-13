@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Check, ArrowRight, ArrowLeft, Sparkles, Send } from "lucide-react";
@@ -24,6 +24,7 @@ export interface ProduceFormOutput {
   cityVillage: string;
   pickupRequired: boolean;
   estimatedValue: number;
+  idempotencyKey: string;
 }
 
 interface StepFormProps {
@@ -72,12 +73,12 @@ export function ProduceStepForm({
   const [sellingDate, setSellingDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [pickupRequired, setPickupRequired] = useState(true);
   const [validationError, setValidationError] = useState("");
+  const idempotencyKeyRef = useRef<string>("");
 
-  useEffect(() => {
-    setStateName(defaultState || "Maharashtra");
-    setDistrict(defaultDistrict || "Nashik");
-    setCityVillage(defaultVillage || "");
-  }, [defaultState, defaultDistrict, defaultVillage]);
+  const createKey = () =>
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
   const estimatedValue = Math.round(quantityKg * minPricePerKg);
 
@@ -463,7 +464,9 @@ export function ProduceStepForm({
             <Button
               type="button"
               disabled={isSubmitting}
-              onClick={() =>
+              onClick={() => {
+                const currentKey = idempotencyKeyRef.current || createKey();
+                idempotencyKeyRef.current = createKey();
                 onComplete({
                   crop,
                   variety,
@@ -481,8 +484,9 @@ export function ProduceStepForm({
                   cityVillage,
                   pickupRequired,
                   estimatedValue,
-                })
-              }
+                  idempotencyKey: currentKey,
+                });
+              }}
               className="km-btn-press bg-[#14452F] hover:bg-[#0E3423] text-white font-semibold text-sm h-11 px-7 rounded-xl gap-2"
             >
               <Send className="w-4 h-4" />

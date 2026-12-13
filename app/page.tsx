@@ -19,7 +19,7 @@ import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/su
 import { MarketplaceProduct, ProductCategory } from "@/lib/types/marketplace";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
-import { ProductCard } from "@/components/marketplace/product-card";
+import { HomeProductGrid } from "@/components/home/home-product-grid";
 import { HomeHeroSearch } from "@/components/home/home-hero-search";
 
 export const dynamic = "force-dynamic";
@@ -256,11 +256,10 @@ export default async function HomePage() {
             </div>
 
             {popularProducts.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {popularProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </div>
+              <HomeProductGrid
+                initialProducts={popularProducts}
+                columnsClassName="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+              />
             ) : (
               <div className="p-8 rounded-2xl bg-white border border-[#DFD9C8] text-center space-y-3">
                 <p className="text-base font-semibold text-[#1C241E]">
@@ -299,11 +298,10 @@ export default async function HomePage() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {recentProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </div>
+              <HomeProductGrid
+                initialProducts={recentProducts}
+                columnsClassName="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+              />
             </div>
           </section>
         )}

@@ -1,10 +1,12 @@
 import React from "react";
 import Link from "next/link";
-import { MapPin, Calendar, UserCheck, ArrowRight, Scale, Sprout } from "lucide-react";
+import { MapPin, Calendar, UserCheck, ArrowRight, Scale, Sprout, Pencil } from "lucide-react";
 import { MarketplaceProduct } from "@/lib/types/marketplace";
 
 interface ProductCardProps {
   product: MarketplaceProduct;
+  currentUserId?: string | null;
+  onEditClick?: (product: MarketplaceProduct) => void;
 }
 
 function formatListingDate(dateString?: string | null): string {
@@ -18,10 +20,11 @@ function formatListingDate(dateString?: string | null): string {
   });
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, currentUserId, onEditClick }: ProductCardProps) {
   const locationParts = [product.city_village, product.district, product.state].filter(Boolean);
   const locationLabel = locationParts.join(", ");
   const dateLabel = formatListingDate(product.harvest_date || product.created_at);
+  const isOwner = Boolean(currentUserId && product.seller_id && currentUserId === product.seller_id);
 
   return (
     <article className="group bg-white border border-[#DFD9C8] rounded-2xl overflow-hidden flex flex-col justify-between km-card-hover">
@@ -109,10 +112,31 @@ export function ProductCard({ product }: ProductCardProps) {
       </div>
 
       {/* CTA */}
-      <div className="px-5 pb-5">
+      <div className="px-5 pb-5 flex items-center gap-2">
+        {isOwner &&
+          (onEditClick ? (
+            <button
+              type="button"
+              onClick={() => onEditClick(product)}
+              className="km-btn-press h-11 px-3.5 rounded-xl bg-white hover:bg-[#EFECE2] text-[#14452F] border border-[#14452F]/35 font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+              aria-label={`Edit ${product.name}`}
+            >
+              <Pencil className="w-4 h-4" />
+              <span>Edit</span>
+            </button>
+          ) : (
+            <Link
+              href={`/marketplace/${product.id}?edit=1`}
+              className="km-btn-press h-11 px-3.5 rounded-xl bg-white hover:bg-[#EFECE2] text-[#14452F] border border-[#14452F]/35 font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+              aria-label={`Edit ${product.name}`}
+            >
+              <Pencil className="w-4 h-4" />
+              <span>Edit</span>
+            </Link>
+          ))}
         <Link
           href={`/marketplace/${product.id}`}
-          className="km-btn-press w-full h-11 rounded-xl bg-[#14452F] hover:bg-[#0E3423] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+          className="km-btn-press flex-1 h-11 rounded-xl bg-[#14452F] hover:bg-[#0E3423] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
         >
           <span>View Details</span>
           <ArrowRight className="w-4 h-4" />
