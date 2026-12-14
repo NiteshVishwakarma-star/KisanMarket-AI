@@ -63,6 +63,11 @@ export function SiteFooter() {
                   About Us &amp; Safety
                 </Link>
               </li>
+              <li>
+                <Link href="/research-poster" className="hover:text-white transition-colors">
+                  ShodhVedh Research Poster
+                </Link>
+              </li>
             </ul>
           </div>
 

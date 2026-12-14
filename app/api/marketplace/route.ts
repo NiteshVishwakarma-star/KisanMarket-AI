@@ -157,20 +157,26 @@ export async function GET(request: NextRequest) {
 
     switch (sort) {
       case "price_asc":
-        query = query.order("price_per_unit", { ascending: true }).order("created_at", { ascending: false });
+        query = query
+          .order("price_per_unit", { ascending: true })
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true });
         break;
       case "price_desc":
-        query = query.order("price_per_unit", { ascending: false }).order("created_at", { ascending: false });
+        query = query
+          .order("price_per_unit", { ascending: false })
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true });
         break;
       case "oldest":
-        query = query.order("created_at", { ascending: true });
+        query = query.order("created_at", { ascending: true }).order("id", { ascending: true });
         break;
       case "name_asc":
-        query = query.order("name", { ascending: true });
+        query = query.order("name", { ascending: true }).order("id", { ascending: true });
         break;
       case "newest":
       default:
-        query = query.order("created_at", { ascending: false });
+        query = query.order("created_at", { ascending: false }).order("id", { ascending: true });
         break;
     }
 

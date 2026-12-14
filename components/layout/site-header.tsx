@@ -34,6 +34,7 @@ const ADVISORY_TOOL_LINKS = [
   { label: "Scheme Eligibility Checker", href: "/schemes/eligibility-checker" },
   { label: "Farming Calendar", href: "/calendar" },
   { label: "Daily Farm Tasks", href: "/tasks" },
+  { label: "Research Poster (ShodhVedh)", href: "/research-poster" },
   { label: "About Us", href: "/about" },
 ];
 

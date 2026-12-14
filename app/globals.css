@@ -172,3 +172,27 @@
     transform: none !important;
   }
 }
+
+@media print {
+  @page {
+    size: 100cm 100cm;
+    margin: 0;
+  }
+
+  body.km-poster-page {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.km-poster-page .km-poster-sheet {
+    width: 100cm !important;
+    height: 100cm !important;
+    min-height: 100cm !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: hidden !important;
+  }
+}
