@@ -587,7 +587,7 @@ export const DEFAULT_POSTER_CONFIG: PosterConfig = {
       visible: true,
       optional: false,
       summary:
-        "Honest feature audit against current C:/Users/Naveen/kisanmarket-ai source code (excluding unverified marketing claims).",
+        "Honest feature audit against the verified KisanMarket AI source repository (excluding unverified marketing claims).",
       bullets: [],
       visualKey: "feature_matrix_progress",
     },
