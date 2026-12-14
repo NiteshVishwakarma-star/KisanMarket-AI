@@ -15,17 +15,15 @@ import {
   ImageDown,
   Pencil,
   Eye,
-  ChevronDown,
-  ChevronUp,
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Shield,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_POSTER_CONFIG } from "@/lib/poster/default-poster-data";
-import { PosterConfig } from "@/lib/poster/poster-types";
-import { PosterDiagram } from "@/components/poster/poster-diagrams";
+import { PosterConfig, PosterVisualKey } from "@/lib/poster/poster-types";
+import { PosterVisualBlock } from "@/components/poster/poster-diagrams";
 import { PosterEditorDrawer } from "@/components/poster/poster-editor-drawer";
 import {
   CM_TO_PT,
@@ -33,7 +31,7 @@ import {
 } from "@/lib/poster/poster-pdf-export";
 import { generateResearchPosterPngBlob } from "@/lib/poster/poster-png-export";
 
-const POSTER_STORAGE_KEY = "kisanmarket-shodhvedh-poster-v1";
+const POSTER_STORAGE_KEY = "kisanmarket-shodhvedh-poster-v2";
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -49,10 +47,13 @@ function triggerDownload(blob: Blob, filename: string) {
 export function ResearchPosterClient() {
   const [config, setConfig] = useState<PosterConfig>(DEFAULT_POSTER_CONFIG);
   const [mode, setMode] = useState<"interactive" | "print">("interactive");
-  const [zoom, setZoom] = useState<number>(0.78);
+  const [zoom, setZoom] = useState<number>(0.76);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [activeSectionId, setActiveSectionId] = useState<string>("");
+  const [expandedVisual, setExpandedVisual] = useState<{
+    key: PosterVisualKey;
+    title: string;
+  } | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);
@@ -62,7 +63,6 @@ export function ResearchPosterClient() {
 
   const stageRef = useRef<HTMLDivElement>(null);
 
-  // Restore saved edits safely after hydration
   useEffect(() => {
     let mounted = true;
     Promise.resolve().then(() => {
@@ -71,12 +71,12 @@ export function ResearchPosterClient() {
         const raw = localStorage.getItem(POSTER_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<PosterConfig>;
-          if (parsed && parsed.header && Array.isArray(parsed.sections)) {
+          if (parsed && parsed.header && Array.isArray(parsed.sections) && parsed.tables) {
             setConfig({ ...DEFAULT_POSTER_CONFIG, ...parsed });
           }
         }
       } catch {
-        // Ignore malformed local edits cleanly
+        // Ignore stale or invalid saved poster JSON
       }
     });
     return () => {
@@ -84,7 +84,6 @@ export function ResearchPosterClient() {
     };
   }, []);
 
-  // Generate QR code for verified production URL
   useEffect(() => {
     let active = true;
     const targetUrl = config.header.liveUrl || "https://kisan-market-ai.vercel.app";
@@ -104,7 +103,6 @@ export function ResearchPosterClient() {
     };
   }, [config.header.liveUrl, config.palette.primary]);
 
-  // Listen for browser fullscreen exit
   useEffect(() => {
     const onFsChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
@@ -113,7 +111,6 @@ export function ResearchPosterClient() {
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
-  // Tag body while in Print Mode so global @page uses exact 100cm x 100cm
   useEffect(() => {
     document.body.classList.add("km-poster-page");
     return () => {
@@ -126,7 +123,7 @@ export function ResearchPosterClient() {
     try {
       localStorage.setItem(POSTER_STORAGE_KEY, JSON.stringify(next));
     } catch {
-      // Quota ignore
+      // Ignore storage quota errors
     }
   };
 
@@ -138,10 +135,6 @@ export function ResearchPosterClient() {
       // Ignore
     }
     setStatusMessage("Restored original verified ShodhVedh poster content.");
-  };
-
-  const toggleSectionExpand = (id: string) => {
-    setExpandedSections((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const scrollToSection = (id: string) => {
@@ -161,7 +154,7 @@ export function ResearchPosterClient() {
         await document.exitFullscreen();
       }
     } catch {
-      // Fullscreen unavailable in restricted frame
+      // Ignored in embedded frame
     }
   };
 
@@ -222,49 +215,46 @@ export function ResearchPosterClient() {
   const isPrint = mode === "print";
   const fontSizeClass =
     config.fontScale === "compact"
-      ? "text-[11px]"
+      ? "text-[10.5px]"
       : config.fontScale === "large"
-        ? "text-[13px]"
-        : "text-[12px]";
+        ? "text-[12.5px]"
+        : "text-[11.5px]";
 
   const visibleSections = config.sections.filter((s) => s.visible);
 
   return (
     <div
       ref={stageRef}
-      className="min-h-screen flex flex-col bg-[#EFECE2] text-[#1C241E] print:bg-white"
+      className="min-h-screen flex flex-col bg-[#E5ECE6] text-[#18221B] print:bg-white"
     >
-      {/* Interactive Studio Toolbar (hidden cleanly during Print) */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#DFD9C8] px-4 py-3 print:hidden">
-        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      {/* Interactive Studio Toolbar */}
+      <header className="sticky top-0 z-40 bg-white border-b border-[#B7CEBE] px-4 py-2.5 print:hidden">
+        <div className="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#14452F] hover:text-[#2E7D32] px-2.5 py-1.5 rounded-lg border border-[#DFD9C8] bg-[#FAF8F3]"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#14452F] px-2.5 py-1.5 rounded border border-[#B7CEBE] bg-[#EDF5EE]"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>KisanMarket AI</span>
             </Link>
             <div>
               <h1 className="font-heading text-sm sm:text-base font-extrabold text-[#14452F]">
-                ShodhVedh 2026–27 Interactive Research Poster Studio
+                ShodhVedh 2026–27 Academic Poster Studio
               </h1>
-              <p className="text-[11px] text-[#4A564D] hidden sm:block">
-                100 cm × 100 cm (1:1 Flex Format) • Category IV • UG Level 1 • Anonymity Compliant
+              <p className="text-[11px] text-[#47584D] hidden sm:block">
+                100 cm × 100 cm (1:1 Flex) • Category IV • UG Level 1 • Zero Identity Disclosure
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Mode Switch */}
-            <div className="inline-flex rounded-xl border border-[#DFD9C8] bg-[#FAF8F3] p-0.5">
+            <div className="inline-flex rounded border border-[#B7CEBE] bg-[#F4F8F4] p-0.5">
               <button
                 type="button"
                 onClick={() => setMode("interactive")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
-                  mode === "interactive"
-                    ? "bg-[#14452F] text-white"
-                    : "text-[#4A564D] hover:text-[#1C241E]"
+                className={`px-2.5 py-1 rounded text-xs font-bold flex items-center gap-1 ${
+                  mode === "interactive" ? "bg-[#14452F] text-white" : "text-[#47584D]"
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -273,10 +263,8 @@ export function ResearchPosterClient() {
               <button
                 type="button"
                 onClick={() => setMode("print")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
-                  mode === "print"
-                    ? "bg-[#14452F] text-white"
-                    : "text-[#4A564D] hover:text-[#1C241E]"
+                className={`px-2.5 py-1 rounded text-xs font-bold flex items-center gap-1 ${
+                  mode === "print" ? "bg-[#14452F] text-white" : "text-[#47584D]"
                 }`}
               >
                 <Printer className="w-3.5 h-3.5" />
@@ -284,13 +272,12 @@ export function ResearchPosterClient() {
               </button>
             </div>
 
-            {/* Zoom */}
             {!isPrint && (
-              <div className="hidden md:flex items-center gap-1 rounded-xl border border-[#DFD9C8] bg-white px-2 py-1">
+              <div className="hidden md:flex items-center gap-1 rounded border border-[#B7CEBE] bg-white px-2 py-0.5">
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.1).toFixed(2))))}
-                  className="p-1 rounded hover:bg-[#EFECE2]"
+                  className="p-1 rounded hover:bg-[#EDF5EE]"
                   aria-label="Zoom out"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
@@ -301,7 +288,7 @@ export function ResearchPosterClient() {
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.min(1.25, Number((z + 0.1).toFixed(2))))}
-                  className="p-1 rounded hover:bg-[#EFECE2]"
+                  className="p-1 rounded hover:bg-[#EDF5EE]"
                   aria-label="Zoom in"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
@@ -309,7 +296,7 @@ export function ResearchPosterClient() {
                 <button
                   type="button"
                   onClick={toggleFullscreen}
-                  className="p-1 rounded hover:bg-[#EFECE2] ml-1"
+                  className="p-1 rounded hover:bg-[#EDF5EE] ml-0.5"
                   aria-label="Toggle fullscreen"
                 >
                   {isFullscreen ? (
@@ -326,10 +313,10 @@ export function ResearchPosterClient() {
               variant="outline"
               size="sm"
               onClick={() => setEditorOpen(true)}
-              className="h-9 px-3 rounded-xl border-[#14452F]/35 text-[#14452F] font-bold text-xs gap-1.5"
+              className="h-8 px-3 rounded border-[#14452F] text-[#14452F] font-bold text-xs gap-1"
             >
               <Pencil className="w-3.5 h-3.5" />
-              <span>Edit Poster</span>
+              <span>Edit Poster / Tables</span>
             </Button>
 
             <Button
@@ -337,13 +324,9 @@ export function ResearchPosterClient() {
               size="sm"
               disabled={exportingPdf}
               onClick={handleExportPdf}
-              className="h-9 px-3.5 rounded-xl bg-[#14452F] hover:bg-[#0E3423] text-white font-bold text-xs gap-1.5"
+              className="h-8 px-3 rounded bg-[#14452F] hover:bg-[#0E3423] text-white font-bold text-xs gap-1"
             >
-              {exportingPdf ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <FileDown className="w-3.5 h-3.5" />
-              )}
+              {exportingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
               <span>Export 100×100cm PDF</span>
             </Button>
 
@@ -353,13 +336,9 @@ export function ResearchPosterClient() {
               size="sm"
               disabled={exportingPng}
               onClick={handleExportPng}
-              className="h-9 px-3 rounded-xl border-[#DFD9C8] text-[#1C241E] font-bold text-xs gap-1.5"
+              className="h-8 px-2.5 rounded border-[#B7CEBE] text-[#18221B] font-bold text-xs gap-1"
             >
-              {exportingPng ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <ImageDown className="w-3.5 h-3.5" />
-              )}
+              {exportingPng ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageDown className="w-3.5 h-3.5" />}
               <span>PNG</span>
             </Button>
 
@@ -368,7 +347,7 @@ export function ResearchPosterClient() {
               variant="outline"
               size="sm"
               onClick={handleBrowserPrint}
-              className="h-9 px-3 rounded-xl border-[#DFD9C8] text-[#1C241E] font-bold text-xs gap-1.5"
+              className="h-8 px-2.5 rounded border-[#B7CEBE] text-[#18221B] font-bold text-xs gap-1"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print Banner</span>
@@ -376,38 +355,34 @@ export function ResearchPosterClient() {
           </div>
         </div>
 
-        {/* Section Quick-Jump Bar (Interactive only) */}
+        {/* Section Quick-Jump Bar */}
         {!isPrint && (
-          <div className="max-w-[1600px] mx-auto mt-2.5 pt-2 border-t border-[#EFECE2] flex items-center gap-1.5 overflow-x-auto pb-1">
-            <span className="text-[11px] font-bold text-[#4A564D] shrink-0 mr-1">
-              Jump to Section:
+          <div className="max-w-[1640px] mx-auto mt-2 pt-1.5 border-t border-[#EDF5EE] flex items-center gap-1 overflow-x-auto pb-0.5">
+            <span className="text-[10.5px] font-bold text-[#47584D] shrink-0 mr-1">
+              Sections:
             </span>
-            {visibleSections
-              .slice()
-              .sort((a, b) => Number(a.number) - Number(b.number))
-              .map((sec) => (
-                <button
-                  key={sec.id}
-                  type="button"
-                  onClick={() => scrollToSection(sec.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-colors ${
-                    activeSectionId === sec.id
-                      ? "bg-[#14452F] text-white"
-                      : "bg-[#FAF8F3] hover:bg-[#EFECE2] text-[#1C241E] border border-[#DFD9C8]"
-                  }`}
-                >
-                  {sec.number}. {sec.title.split("(")[0].trim()}
-                </button>
-              ))}
+            {visibleSections.map((sec) => (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => scrollToSection(sec.id)}
+                className={`px-2 py-0.5 rounded text-[10.5px] font-bold shrink-0 transition-colors ${
+                  activeSectionId === sec.id
+                    ? "bg-[#14452F] text-white"
+                    : "bg-[#F4F8F4] hover:bg-[#EDF5EE] text-[#18221B] border border-[#B7CEBE]"
+                }`}
+              >
+                {sec.code}. {sec.title.split("&")[0].trim()}
+              </button>
+            ))}
           </div>
         )}
       </header>
 
-      {/* Export Feedback Notices */}
       {(statusMessage || errorMessage) && (
-        <div className="max-w-4xl mx-auto px-4 pt-3 print:hidden">
+        <div className="max-w-4xl mx-auto px-4 pt-2 print:hidden">
           {statusMessage && (
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-[#14452F] flex items-center justify-between gap-3">
+            <div className="p-2.5 rounded bg-emerald-50 border border-emerald-300 text-xs font-semibold text-[#14452F] flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#2E7D32] shrink-0" />
                 {statusMessage}
@@ -418,7 +393,7 @@ export function ResearchPosterClient() {
             </div>
           )}
           {errorMessage && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-[#B91C1C] flex items-center justify-between gap-3">
+            <div className="p-2.5 rounded bg-orange-50 border border-[#C2410C] text-xs font-semibold text-[#C2410C] flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 {errorMessage}
@@ -431,8 +406,8 @@ export function ResearchPosterClient() {
         </div>
       )}
 
-      {/* Square 1:1 Poster Canvas Wrapper */}
-      <main className="flex-1 overflow-auto p-4 sm:p-6 flex justify-center items-start print:p-0 print:overflow-visible">
+      {/* Dense Square 1:1 Poster Viewport */}
+      <main className="flex-1 overflow-auto p-3 sm:p-5 flex justify-center items-start print:p-0 print:overflow-visible">
         <div
           className="origin-top transition-transform duration-150 print:transform-none!"
           style={
@@ -440,207 +415,169 @@ export function ResearchPosterClient() {
               ? undefined
               : {
                   transform: `scale(${zoom})`,
-                  marginBottom: `${(zoom - 1) * 1600}px`,
+                  marginBottom: `${(zoom - 1) * 1680}px`,
                 }
           }
         >
-          {/* THE ACTUAL 1:1 ACADEMIC POSTER (Fixed 1600x1600px on screen, 100cm x 100cm in @media print) */}
           <article
             id="shodhvedh-poster-canvas"
-            className="km-poster-sheet relative w-[1600px] min-h-[1600px] shadow-2xl border print:shadow-none print:border-0 flex flex-col justify-between p-[48px] print:w-[100cm] print:h-[100cm] print:min-h-[100cm] print:p-[3cm]"
+            className="km-poster-sheet relative w-[1680px] min-h-[1680px] shadow-xl border print:shadow-none print:border-0 flex flex-col justify-between p-[36px] print:w-[100cm] print:h-[100cm] print:min-h-[100cm] print:p-[2.6cm]"
             style={{
               backgroundColor: config.palette.background,
               borderColor: config.palette.border,
               color: config.palette.text,
             }}
           >
-            {/* 4-Corner Flex Grommet Safe-Zone Overlays (6cm x 6cm equivalent) */}
+            {/* 4-Corner Flex Grommet Safe Zones */}
             {config.showCornerSafeZones && (
               <>
-                {[
-                  "top-3 left-3",
-                  "top-3 right-3",
-                  "bottom-3 left-3",
-                  "bottom-3 right-3",
-                ].map((pos) => (
-                  <div
-                    key={pos}
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute ${pos} w-20 h-20 rounded-xl border-2 border-dashed flex flex-col items-center justify-center text-[9px] font-bold uppercase tracking-wider opacity-70`}
-                    style={{
-                      borderColor: config.palette.border,
-                      color: config.palette.mutedText,
-                    }}
-                  >
-                    <span className="w-3.5 h-3.5 rounded-full border-2 mb-1" style={{ borderColor: config.palette.mutedText }} />
-                    <span>Corner Safe</span>
-                  </div>
-                ))}
+                {["top-2 left-2", "top-2 right-2", "bottom-2 left-2", "bottom-2 right-2"].map(
+                  (pos) => (
+                    <div
+                      key={pos}
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute ${pos} w-16 h-16 border border-dashed rounded-[4px] flex flex-col items-center justify-center text-[8px] font-bold uppercase tracking-wider opacity-75`}
+                      style={{
+                        borderColor: config.palette.accent,
+                        color: config.palette.accent,
+                      }}
+                    >
+                      <span className="w-3 h-3 rounded-full border mb-0.5" style={{ borderColor: config.palette.accent }} />
+                      <span>Safe Zone</span>
+                    </div>
+                  )
+                )}
               </>
             )}
 
-            {/* POSTER HEADER (horizontally inset past top-left & top-right corner safe zones) */}
+            {/* COMPACT ACADEMIC HEADER (inset from left/right corner safe zones) */}
             <div
-              className="mx-20 rounded-2xl overflow-hidden shadow-sm border-b-4 shrink-0"
+              className="mx-16 border-b-[4px] rounded-[4px] shrink-0"
               style={{
                 backgroundColor: config.palette.primary,
                 borderBottomColor: config.palette.accent,
               }}
             >
-              <div className="px-8 py-6 flex items-center justify-between gap-6">
-                <div className="space-y-2.5 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-3 py-1 rounded-full bg-white/15 text-[#FDE68A] text-xs font-extrabold tracking-wider uppercase">
-                      ShodhVedh 2026–27 Official Research Poster
+              <div className="px-6 py-4 flex items-center justify-between gap-5">
+                <div className="space-y-1.5 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wider">
+                    <span className="px-2 py-0.5 rounded-[3px] bg-white/15 text-[#FDE68A]">
+                      ShodhVedh 2026–27 Academic Poster (100 cm × 100 cm)
                     </span>
-                    <span className="px-3 py-1 rounded-full bg-white/15 text-white text-xs font-bold flex items-center gap-1">
-                      <Shield className="w-3.5 h-3.5 text-[#FACC15]" />
-                      <span>100% Anonymous (No Personal / Institute Info)</span>
+                    <span className="px-2 py-0.5 rounded-[3px] bg-white/15 text-white">
+                      Annexure 1 Anonymous Submission
                     </span>
                   </div>
 
-                  <h1 className="font-heading text-5xl font-black tracking-tight text-white">
+                  <h1 className="font-heading text-4xl font-black tracking-tight text-white">
                     {config.header.projectTitle}
                   </h1>
-                  <p className="text-xl font-medium text-[#E4EFE7]">
-                    {config.header.subtitle}
-                  </p>
+                  <p className="text-lg font-medium text-[#E4EFE7]">{config.header.subtitle}</p>
 
-                  <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-bold">
-                    <span className="px-3 py-1.5 rounded-lg bg-[#0E3423] text-[#FEF3C7] border border-white/15">
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs font-bold">
+                    <span className="px-2.5 py-1 rounded-[3px] bg-[#0B2D1E] text-white border border-white/15">
                       {config.header.category}
                     </span>
-                    <span className="px-3 py-1.5 rounded-lg bg-[#0E3423] text-white border border-white/15">
+                    <span className="px-2.5 py-1 rounded-[3px] bg-[#0B2D1E] text-white border border-white/15">
                       {config.header.level}
                     </span>
-                    <span className="px-3 py-1.5 rounded-lg bg-white text-[#14452F] font-extrabold">
+                    <span className="px-2.5 py-1 rounded-[3px] bg-white text-[#14452F] font-extrabold">
                       Code Number:{" "}
                       {config.header.codeNumber.trim()
                         ? config.header.codeNumber.trim()
-                        : "[ ________________ ]"}
+                        : "[ ______________ ]"}
                     </span>
                   </div>
                 </div>
 
-                {/* Live Deployment QR Code Box */}
-                <div className="bg-white rounded-2xl p-3 flex flex-col items-center gap-1.5 shrink-0 shadow-xs">
+                {/* Live App QR Block */}
+                <div className="bg-white rounded-[4px] p-2 flex flex-col items-center gap-1 shrink-0 border" style={{ borderColor: config.palette.border }}>
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
-                      alt={`QR code linking to ${config.header.liveUrl}`}
-                      className="w-28 h-28"
+                      alt={`QR linking to ${config.header.liveUrl}`}
+                      className="w-24 h-24"
                     />
                   ) : (
-                    <div className="w-28 h-28 bg-[#EFECE2] rounded-lg animate-pulse" />
+                    <div className="w-24 h-24 bg-[#EDF5EE]" />
                   )}
-                  <span className="text-[10px] font-extrabold uppercase tracking-wide text-[#14452F]">
-                    Live Prototype QR
-                  </span>
-                  <span className="text-[9px] text-[#4A564D] max-w-[120px] truncate">
-                    {config.header.liveUrl.replace(/^https?:\/\//, "")}
+                  <span className="text-[9.5px] font-extrabold uppercase text-[#14452F]">
+                    Verified Live App QR
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* 3-COLUMN ACADEMIC POSTER BODY */}
-            <div className="flex-1 grid grid-cols-3 gap-5 py-5 items-start">
+            {/* 3-COLUMN DENSE RESEARCH GRID */}
+            <div className="flex-1 grid grid-cols-3 gap-3.5 py-3.5 items-start">
               {([1, 2, 3] as const).map((colNum) => {
                 const colSections = visibleSections
                   .filter((s) => s.column === colNum)
                   .sort((a, b) => a.order - b.order);
 
                 return (
-                  <div key={colNum} className="space-y-4">
+                  <div key={colNum} className="space-y-3">
                     {colSections.map((sec) => {
-                      const isExpanded = !isPrint && Boolean(expandedSections[sec.id]);
                       const isSelected = !isPrint && activeSectionId === sec.id;
-
                       return (
                         <section
                           key={sec.id}
                           id={`poster-sec-${sec.id}`}
                           onClick={() => !isPrint && setActiveSectionId(sec.id)}
-                          className={`rounded-2xl border overflow-hidden shadow-2xs transition-shadow ${
-                            isSelected ? "ring-2" : ""
-                          }`}
+                          className="border rounded-[4px] overflow-hidden"
                           style={{
                             backgroundColor: config.palette.surface,
                             borderColor: isSelected ? config.palette.accent : config.palette.border,
+                            boxShadow: isSelected ? `0 0 0 2px ${config.palette.accent}` : undefined,
                           }}
                         >
-                          {/* Section Header Bar */}
+                          {/* Structured Academic Header Strip */}
                           <div
-                            className="px-4 py-2 flex items-center justify-between gap-2"
-                            style={{ backgroundColor: config.palette.primary }}
+                            className="px-3 py-1.5 flex items-center justify-between gap-2 border-b"
+                            style={{
+                              backgroundColor: config.palette.primary,
+                              borderBottomColor: config.palette.accent,
+                            }}
                           >
-                            <h2 className="font-heading text-sm font-extrabold text-white tracking-tight">
-                              {sec.number}. {sec.title}
+                            <h2 className="font-heading text-[12.5px] font-extrabold text-white tracking-tight uppercase">
+                              {sec.code}. {sec.title}
                             </h2>
-                            {!isPrint && sec.technicalDetail && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleSectionExpand(sec.id);
-                                }}
-                                className="text-[10px] font-bold text-[#FDE68A] hover:underline flex items-center gap-0.5 shrink-0"
-                              >
-                                <span>{isExpanded ? "Hide Note" : "Evidence"}</span>
-                                {isExpanded ? (
-                                  <ChevronUp className="w-3 h-3" />
-                                ) : (
-                                  <ChevronDown className="w-3 h-3" />
-                                )}
-                              </button>
-                            )}
                           </div>
 
-                          {/* Card Body */}
-                          <div className={`p-3.5 space-y-2.5 leading-snug ${fontSizeClass}`}>
-                            <p className="font-semibold" style={{ color: config.palette.text }}>
-                              {sec.summary}
-                            </p>
-
-                            <ul className="space-y-1 pl-4 list-disc" style={{ color: config.palette.text }}>
-                              {sec.bullets.map((bullet, bIdx) => (
-                                <li key={bIdx}>{bullet}</li>
-                              ))}
-                            </ul>
-
-                            {isExpanded && sec.technicalDetail && (
-                              <div
-                                className="p-2.5 rounded-xl border text-[11px]"
-                                style={{
-                                  backgroundColor: config.palette.background,
-                                  borderColor: config.palette.border,
-                                  color: config.palette.primary,
-                                }}
-                              >
-                                <strong>Codebase Traceability:</strong> {sec.technicalDetail}
-                              </div>
+                          <div className={`p-2.5 space-y-2 leading-snug ${fontSizeClass}`}>
+                            {sec.summary && (
+                              <p className="font-medium" style={{ color: config.palette.text }}>
+                                {sec.summary}
+                              </p>
                             )}
 
-                            {sec.diagramKey && (
-                              <div className="pt-1.5 border-t" style={{ borderColor: config.palette.border }}>
-                                <PosterDiagram
-                                  diagramKey={sec.diagramKey}
-                                  config={config}
-                                  isPrintMode={isPrint}
-                                />
-                              </div>
+                            {sec.bullets.length > 0 && (
+                              <ul className="space-y-0.5 pl-4 list-disc" style={{ color: config.palette.text }}>
+                                {sec.bullets.map((b, idx) => (
+                                  <li key={idx}>{b}</li>
+                                ))}
+                              </ul>
+                            )}
+
+                            {sec.visualKey && (
+                              <PosterVisualBlock
+                                visualKey={sec.visualKey}
+                                config={config}
+                                isPrintMode={isPrint}
+                                onExpand={(key, title) => setExpandedVisual({ key, title })}
+                              />
                             )}
                           </div>
                         </section>
                       );
                     })}
 
-                    {/* Uploaded User Screenshots rendered cleanly in Column 3 */}
+                    {/* Uploaded Figures (Col 3 bottom) */}
                     {colNum === 3 &&
                       config.uploadedFigures.map((fig) => (
                         <figure
                           key={fig.id}
-                          className="rounded-2xl border overflow-hidden p-3 space-y-2"
+                          className="border rounded-[4px] p-2 space-y-1"
                           style={{
                             backgroundColor: config.palette.surface,
                             borderColor: config.palette.border,
@@ -649,14 +586,14 @@ export function ResearchPosterClient() {
                           <img
                             src={fig.dataUrl}
                             alt={fig.caption}
-                            className="w-full max-h-48 object-contain rounded-xl border"
+                            className="w-full max-h-40 object-contain rounded-[2px] border"
                             style={{ borderColor: config.palette.border }}
                           />
                           <figcaption
-                            className="text-xs font-bold text-center"
+                            className="text-[10px] font-bold text-center"
                             style={{ color: config.palette.primary }}
                           >
-                            Figure: {fig.caption}
+                            Fig: {fig.caption}
                           </figcaption>
                         </figure>
                       ))}
@@ -665,25 +602,66 @@ export function ResearchPosterClient() {
               })}
             </div>
 
-            {/* POSTER FOOTER (inset past bottom corner safe zones) */}
+            {/* FOOTER WITH VERIFIED REFERENCES */}
             <footer
-              className="mx-20 rounded-xl border px-6 py-3 flex items-center justify-between gap-4 shrink-0"
+              className="mx-16 border rounded-[4px] px-4 py-2 space-y-1 shrink-0"
               style={{
                 backgroundColor: config.palette.surface,
                 borderColor: config.palette.border,
               }}
             >
-              <div className="text-xs font-bold" style={{ color: config.palette.primary }}>
-                SHODHVEDH 2026–27 • {config.header.category} • {config.header.level}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold" style={{ color: config.palette.primary }}>
+                <span>
+                  REFERENCES &amp; VERIFIED DATA LINEAGE • Live URL: {config.header.liveUrl}
+                </span>
+                <span>
+                  ShodhVedh 2026–27 • {config.header.category} • {config.header.level} • Code No.:{" "}
+                  {config.header.codeNumber.trim() || "________"}
+                </span>
               </div>
-              <div className="text-[11px] font-medium" style={{ color: config.palette.mutedText }}>
-                Exact 1:1 Poster (100 cm × 100 cm) • Evaluated on Seeded Data &amp; Preliminary k6 Run • Code No.:{" "}
-                {config.header.codeNumber.trim() || "________"}
+              <div className="grid grid-cols-2 gap-x-4 text-[9px]" style={{ color: config.palette.mutedText }}>
+                {config.infographics.references.map((ref, idx) => (
+                  <span key={idx} className="truncate">
+                    {ref}
+                  </span>
+                ))}
               </div>
             </footer>
           </article>
         </div>
       </main>
+
+      {/* Expandable Diagram / Table / Chart Modal */}
+      {expandedVisual && !isPrint && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 print:hidden"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white border border-[#B7CEBE] rounded-[6px] max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div className="px-5 py-3 bg-[#EDF5EE] border-b border-[#B7CEBE] flex items-center justify-between">
+              <h3 className="font-heading text-sm font-extrabold text-[#14452F]">
+                Expanded View: {expandedVisual.title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setExpandedVisual(null)}
+                className="p-1.5 rounded border border-[#B7CEBE] bg-white"
+                aria-label="Close expanded view"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto">
+              <PosterVisualBlock
+                visualKey={expandedVisual.key}
+                config={config}
+                isPrintMode={false}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {editorOpen && !isPrint && (
         <PosterEditorDrawer

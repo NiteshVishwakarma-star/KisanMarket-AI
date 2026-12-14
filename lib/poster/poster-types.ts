@@ -1,45 +1,70 @@
 export type PosterColumn = 1 | 2 | 3;
 
-export type FeatureImplementationStatus = "verified" | "env_dependent" | "planned";
+export type FeatureStatusLabel =
+  | "Implemented"
+  | "Partially Implemented"
+  | "Unverified"
+  | "Planned";
 
 export interface PosterChartDatum {
   id: string;
   label: string;
   value: number;
   unit: string;
-  secondaryValue?: number;
   note?: string;
 }
 
-export interface PosterDiagramLabels {
-  systemArchTitle: string;
-  systemArchNodes: {
-    client: string;
-    frontend: string;
-    api: string;
-    supabase: string;
-    fastapi: string;
-    aiLayer: string;
-  };
-  workflowTitle: string;
-  workflowSteps: string[];
-  dsrTitle: string;
-  dsrStages: string[];
-  marketplaceFlowTitle: string;
-  marketplaceFlowSteps: string[];
-  mandiFlowTitle: string;
-  mandiFlowSteps: string[];
-  aiFlowTitle: string;
-  aiFlowSteps: string[];
-  dbPrivacyTitle: string;
-  dbPrivacyTables: string[];
-  roadmapTitle: string;
-  roadmapPhases: string[];
+export interface PosterTableRow {
+  id: string;
+  cells: string[];
 }
+
+export interface PosterTableData {
+  title: string;
+  headers: string[];
+  rows: PosterTableRow[];
+}
+
+export interface PosterThemePalette {
+  id: "shodhvedh_academic" | "emerald_print" | "sage_contrast";
+  name: string;
+  primary: string;      // Dark agricultural green
+  lightGreen: string;   // Subtle academic panel tint
+  surface: string;      // Crisp white card surface
+  background: string;   // Poster sheet background
+  accent: string;       // Limited orange highlight
+  text: string;         // Dark charcoal ink
+  mutedText: string;
+  border: string;
+  chartColors: {
+    barPrimary: string;
+    barSecondary: string;
+    highlightOrange: string;
+    pieColors: string[];
+  };
+}
+
+export type PosterFontScale = "compact" | "standard" | "large";
+
+export type PosterVisualKey =
+  | "dataset_infographic"
+  | "problem_solution_table"
+  | "frontend_stack_journey"
+  | "farmer_benefits_journey"
+  | "developer_learning_infographic"
+  | "system_architecture_diagram"
+  | "backend_architecture_table"
+  | "feature_matrix_progress"
+  | "mandi_bar_chart"
+  | "crop_pie_chart"
+  | "district_hbar_chart"
+  | "dataset_summary_table"
+  | "evaluation_table"
+  | "limitations_future_table";
 
 export interface PosterSection {
   id: string;
-  number: string;
+  code: string; // e.g., "A", "B", ... "M"
   title: string;
   column: PosterColumn;
   order: number;
@@ -47,18 +72,7 @@ export interface PosterSection {
   optional: boolean;
   summary: string;
   bullets: string[];
-  technicalDetail?: string;
-  diagramKey?:
-    | "system_arch"
-    | "farmer_buyer_workflow"
-    | "dsr_methodology"
-    | "marketplace_data_flow"
-    | "mandi_discovery_flow"
-    | "ai_advisory_flow"
-    | "db_privacy_arch"
-    | "dataset_composition"
-    | "evaluation_performance"
-    | "future_roadmap";
+  visualKey?: PosterVisualKey;
 }
 
 export interface PosterUploadedFigure {
@@ -67,21 +81,6 @@ export interface PosterUploadedFigure {
   dataUrl: string;
   mimeType: "image/png" | "image/jpeg";
 }
-
-export interface PosterThemePalette {
-  id: "forest_ivory" | "botanical_sage" | "heritage_slate";
-  name: string;
-  primary: string;
-  secondary: string;
-  accent: string;
-  background: string;
-  surface: string;
-  text: string;
-  mutedText: string;
-  border: string;
-}
-
-export type PosterFontScale = "compact" | "standard" | "large";
 
 export interface PosterConfig {
   header: {
@@ -95,39 +94,64 @@ export interface PosterConfig {
   palette: PosterThemePalette;
   fontScale: PosterFontScale;
   showCornerSafeZones: boolean;
-  showInteractiveHints: boolean;
   sections: PosterSection[];
-  diagrams: PosterDiagramLabels;
-  datasetChart: {
-    title: string;
-    yAxisLabel: string;
-    xAxisLabel: string;
-    unit: string;
-    source: string;
-    data: PosterChartDatum[];
+  infographics: {
+    datasetStats: { label: string; value: string; sub: string }[];
+    farmerBenefits: { title: string; detail: string }[];
+    farmerJourneySteps: string[];
+    frontendJourneySteps: string[];
+    developerOutcomes: { area: string; gain: string }[];
+    architectureNodes: {
+      client: string;
+      frontend: string;
+      api: string;
+      auth: string;
+      database: string;
+      rls: string;
+      fastapi: string;
+      gemini: string;
+    };
+    backendRequestFlow: string[];
+    references: string[];
   };
-  mandiBenchmarkChart: {
-    title: string;
-    yAxisLabel: string;
-    xAxisLabel: string;
-    unit: string;
-    source: string;
-    data: PosterChartDatum[];
+  tables: {
+    problemComparison: PosterTableData;
+    frontendTech: PosterTableData;
+    backendTech: PosterTableData;
+    featureMatrix: PosterTableData;
+    datasetSources: PosterTableData;
+    evaluationResults: PosterTableData;
+    limitationsFuture: PosterTableData;
   };
-  evaluationChart: {
-    title: string;
-    yAxisLabel: string;
-    xAxisLabel: string;
-    unit: string;
-    targetThresholdMs: number;
-    source: string;
-    data: PosterChartDatum[];
+  charts: {
+    mandiPriceBar: {
+      title: string;
+      xAxisLabel: string;
+      yAxisLabel: string;
+      unit: string;
+      source: string;
+      data: PosterChartDatum[];
+    };
+    cropDistributionPie: {
+      title: string;
+      unit: string;
+      source: string;
+      data: PosterChartDatum[];
+    };
+    districtHorizontalBar: {
+      title: string;
+      xAxisLabel: string;
+      yAxisLabel: string;
+      unit: string;
+      source: string;
+      data: PosterChartDatum[];
+    };
+    featureProgress: {
+      title: string;
+      unit: string;
+      source: string;
+      data: PosterChartDatum[];
+    };
   };
-  featureInventory: {
-    name: string;
-    module: string;
-    status: FeatureImplementationStatus;
-    evidence: string;
-  }[];
   uploadedFigures: PosterUploadedFigure[];
 }
