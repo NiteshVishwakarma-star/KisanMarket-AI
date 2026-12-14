@@ -1,137 +1,105 @@
 import { NextRequest, NextResponse } from "next/server";
-import fs from "node:fs";
-import path from "node:path";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
-
-export interface CsvMandiRow {
-  date: string;
-  mandi_name: string;
-  district: string;
-  crop: string;
-  modal_price: number;
-  latitude: number;
-  longitude: number;
-}
-
-function readCsvMandiData(): CsvMandiRow[] {
-  const csvPath = path.join(process.cwd(), "backend", "mandi_data.csv");
-  if (!fs.existsSync(csvPath)) {
-    return [];
-  }
-  const raw = fs.readFileSync(csvPath, "utf8").trim();
-  const lines = raw.split(/\r?\n/);
-  if (lines.length < 2) return [];
-
-  const rows: CsvMandiRow[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const parts = lines[i].split(",");
-    if (parts.length < 7) continue;
-    const modalPrice = Number(parts[4]);
-    const lat = Number(parts[5]);
-    const lon = Number(parts[6]);
-    if (!Number.isFinite(modalPrice)) continue;
-    rows.push({
-      date: parts[0].trim(),
-      mandi_name: parts[1].trim(),
-      district: parts[2].trim(),
-      crop: parts[3].trim(),
-      modal_price: modalPrice,
-      latitude: Number.isFinite(lat) ? lat : 0,
-      longitude: Number.isFinite(lon) ? lon : 0,
-    });
-  }
-  return rows;
-}
+import { evaluateMandiFreshness } from "@/lib/mandi/freshness";
+import {
+  cropsMatch,
+  fetchVerifiedMandiDataset,
+  proxyBackendJson,
+  queryMandiSummary,
+  VerifiedMandiRow,
+} from "@/lib/mandi/mandiRepository";
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
-  const all = searchParams.get("all") === "true";
-  const crop = searchParams.get("crop") || "Tomato";
-  const district = searchParams.get("district") || "Nashik";
+  const sp = request.nextUrl.searchParams;
+  const all = sp.get("all") === "true";
+  const crop = sp.get("crop") || "";
+  const district = sp.get("district") || "";
+  const mandi = sp.get("mandi") || "";
+  const state = sp.get("state") || "";
+
+  const fastApiPath = `/api/mandi-prices?${sp.toString()}`;
+  const proxied = await proxyBackendJson<Record<string, unknown>>(fastApiPath);
+  if (proxied.ok) {
+    return NextResponse.json(proxied.data, { status: proxied.status });
+  }
 
   if (all) {
-    const rows = readCsvMandiData();
-    const latestByPair = new Map<string, CsvMandiRow>();
-    for (const row of rows) {
+    const dataset = await fetchVerifiedMandiDataset();
+    const filtered = dataset.rows.filter((r) => {
+      if (crop && !cropsMatch(r.crop, crop)) return false;
+      if (district && r.district.toLowerCase() !== district.trim().toLowerCase()) return false;
+      if (state && r.state.toLowerCase() !== state.trim().toLowerCase()) return false;
+      return true;
+    });
+
+    const latestByPair = new Map<string, VerifiedMandiRow>();
+    for (const row of filtered) {
       const key = `${row.mandi_name.toLowerCase()}__${row.crop.toLowerCase()}`;
       const existing = latestByPair.get(key);
-      if (!existing || row.date >= existing.date) {
+      if (!existing || row.price_date >= existing.price_date) {
         latestByPair.set(key, row);
       }
     }
-    const latest = Array.from(latestByPair.values()).sort((a, b) =>
-      b.date.localeCompare(a.date) || b.modal_price - a.modal_price
-    );
+
+    const latestRows = Array.from(latestByPair.values())
+      .sort((a, b) => b.price_date.localeCompare(a.price_date) || b.modal_price - a.modal_price)
+      .map((row) => ({
+        ...row,
+        date: row.price_date,
+        ...evaluateMandiFreshness({
+          source: row.source,
+          latest_data_date: row.price_date,
+          last_successful_fetch: dataset.lastSuccessfulFetch || row.fetched_at,
+          fetched_at: row.fetched_at,
+          mandi_name: row.mandi_name,
+          crop: row.crop,
+          district: row.district,
+          price_unit: row.price_unit,
+        }),
+      }));
+
+    const newest = latestRows[0];
+    const systemFreshness = evaluateMandiFreshness({
+      source: newest?.source || dataset.storageBackend,
+      latest_data_date: newest?.price_date || null,
+      last_successful_fetch: dataset.lastSuccessfulFetch || newest?.fetched_at || null,
+      fetched_at: newest?.fetched_at || null,
+      mandi_name: newest?.mandi_name || null,
+      crop: newest?.crop || null,
+      district: newest?.district || null,
+      price_unit: newest?.price_unit || "Rs/Quintal",
+    });
 
     return NextResponse.json({
+      ...systemFreshness,
       success: true,
-      source: "mandi_data.csv",
-      rows: latest,
-      allRows: rows,
+      price_unit: "Rs/Quintal",
+      rows: latestRows,
+      allRows: filtered.map((r) => ({ ...r, date: r.price_date })),
+      freshness: systemFreshness,
     });
   }
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
-    const response = await fetch(
-      `${API_BASE}/api/mandi-prices?crop=${encodeURIComponent(crop)}&district=${encodeURIComponent(district)}`,
-      {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-        cache: "no-store",
-        signal: controller.signal,
-      }
-    );
-    clearTimeout(timer);
-
-    if (response.ok) {
-      const data = await response.json();
-      return NextResponse.json({ ...data, source: "fastapi" }, { status: response.status });
-    }
-  } catch {
-    // Fall through cleanly to local backend/mandi_data.csv dataset
-  }
-
-  const rows = readCsvMandiData();
-  const cleanCrop = crop.trim().toLowerCase();
-  const cleanDistrict = district.trim().toLowerCase();
-
-  let matched = rows.filter(
-    (r) =>
-      (cleanCrop === "" || r.crop.toLowerCase().includes(cleanCrop) || cleanCrop.includes(r.crop.toLowerCase())) &&
-      (cleanDistrict === "" || r.district.toLowerCase() === cleanDistrict)
-  );
-  if (matched.length === 0) {
-    matched = rows.filter(
-      (r) => r.crop.toLowerCase().includes(cleanCrop) || cleanCrop.includes(r.crop.toLowerCase())
-    );
-  }
-  matched.sort((a, b) => a.date.localeCompare(b.date));
-
-  if (matched.length === 0) {
-    return NextResponse.json({
-      success: true,
-      source: "mandi_data.csv",
-      crop,
-      district,
-      records: [],
-    });
-  }
-
-  const latest = matched[matched.length - 1];
-  const avg = matched.reduce((sum, r) => sum + r.modal_price, 0) / matched.length;
+  const summary = await queryMandiSummary({
+    crop: crop || "Tomato",
+    district: district || undefined,
+    mandi: mandi || undefined,
+    state: state || undefined,
+  });
 
   return NextResponse.json({
-    success: true,
-    source: "mandi_data.csv",
-    crop: latest.crop,
-    district: latest.district,
-    latest_date: latest.date,
-    current_modal_price_per_quintal: Math.round(latest.modal_price * 100) / 100,
-    "7_day_average_price": Math.round(avg * 100) / 100,
-    trend_status: latest.modal_price >= avg ? "Upward" : "Downward",
-    records: matched,
+    ...summary.freshness,
+    success: summary.available,
+    crop: summary.crop,
+    district: summary.district,
+    mandi_name: summary.mandi_name,
+    latest_date: summary.latest_date,
+    current_modal_price_per_quintal: summary.current_modal_price_per_quintal,
+    current_modal_price_per_kg: summary.current_modal_price_per_kg,
+    "7_day_average_price": summary.seven_day_average_price,
+    trend_status: summary.trend_status,
+    price_unit: summary.price_unit,
+    records: summary.records.map((r) => ({ ...r, date: r.price_date })),
+    freshness: summary.freshness,
+    error: summary.error,
   });
 }

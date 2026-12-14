@@ -45,7 +45,7 @@ export interface Recommendation {
     location: string;
     pricePerKg: number;
     pricePerQuintal: number;
-    priceChange: number;
+    priceChange?: number | null;
     priceTrend: "up" | "down" | "stable";
     distanceKm: number;
     transportCostEst: number;

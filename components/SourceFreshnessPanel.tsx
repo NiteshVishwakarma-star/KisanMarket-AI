@@ -6,6 +6,9 @@ import { Database, Clock, AlertTriangle, CheckCircle2, WifiOff } from 'lucide-re
 interface SourceFreshnessPanelProps {
   source: string;
   lastUpdated?: string | null;
+  latestDataDate?: string | null;
+  dataAgeHours?: number | null;
+  priceUnit?: string | null;
   availability: 'live' | 'cached' | 'reference' | 'offline' | 'unavailable';
   isStale?: boolean;
   staleMessage?: string;
@@ -14,32 +17,38 @@ interface SourceFreshnessPanelProps {
 export default function SourceFreshnessPanel({
   source,
   lastUpdated,
+  latestDataDate,
+  dataAgeHours,
+  priceUnit,
   availability,
   isStale = false,
   staleMessage,
 }: SourceFreshnessPanelProps) {
-  const formattedTime = lastUpdated
+  const formattedFetch = lastUpdated
     ? new Date(lastUpdated).toLocaleString('en-IN', {
         dateStyle: 'medium',
         timeStyle: 'short',
       })
-    : 'Not available';
+    : 'Not recorded';
+
+  const effectiveAvailability =
+    isStale && availability === 'live' ? 'cached' : availability;
 
   const statusMeta = {
     live: {
-      label: 'Live Data Connected',
+      label: 'Verified Recent Bulletin',
       cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
       Icon: CheckCircle2,
     },
     cached: {
-      label: isStale ? 'Cached Data (May Be Outdated)' : 'Cached Data',
+      label: isStale ? 'Stale Historical Data (Not Live)' : 'Cached Bulletin Data',
       cls: isStale
         ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
         : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
       Icon: isStale ? AlertTriangle : CheckCircle2,
     },
     reference: {
-      label: 'Baseline Snapshot (Not Live)',
+      label: isStale ? 'Stale Historical Snapshot (Not Live)' : 'Verified Historical Dataset',
       cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
       Icon: AlertTriangle,
     },
@@ -53,7 +62,7 @@ export default function SourceFreshnessPanel({
       cls: 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800',
       Icon: AlertTriangle,
     },
-  }[availability];
+  }[effectiveAvailability];
 
   const StatusIcon = statusMeta.Icon;
 
@@ -64,6 +73,11 @@ export default function SourceFreshnessPanel({
           <Database className="h-4 w-4 text-primary flex-shrink-0" />
           <span className="font-semibold text-foreground">Data Source:</span>
           <span>{source}</span>
+          {priceUnit && (
+            <span className="px-2 py-0.5 rounded bg-muted text-[11px] font-semibold text-foreground">
+              Unit: {priceUnit}
+            </span>
+          )}
         </div>
 
         <span
@@ -75,13 +89,19 @@ export default function SourceFreshnessPanel({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex flex-wrap items-center gap-2">
           <Clock className="h-3.5 w-3.5" />
-          Last Updated: {formattedTime}
+          <span>
+            Bulletin Date: <strong className="text-foreground">{latestDataDate || 'Unavailable'}</strong>
+          </span>
+          {typeof dataAgeHours === 'number' && (
+            <span>({Math.round(dataAgeHours)}h age)</span>
+          )}
+          <span>• Last Checked: {formattedFetch}</span>
         </span>
         {(isStale || staleMessage) && (
           <span className="text-amber-700 dark:text-amber-300 font-medium">
-            {staleMessage || 'Verify local mandi/field rates before commercial transactions.'}
+            {staleMessage || 'Bulletin age exceeds freshness threshold. Confirm live local mandi auction rates before selling.'}
           </span>
         )}
       </div>

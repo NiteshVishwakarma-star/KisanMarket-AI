@@ -1,3 +1,5 @@
+import { MandiFreshnessReport } from "@/lib/mandi/freshness";
+
 export interface MandiPrice {
   cropId: string;
   cropName: string;
@@ -16,32 +18,41 @@ export interface MandiPrice {
 export interface Mandi {
   id: string;
   name: string;
+  crop?: string;
   code?: string;
   location: string;
   district?: string;
   state?: string;
-  latitude?: number;
-  longitude?: number;
+  latitude?: number | null;
+  longitude?: number | null;
   distanceKm: number;
   transportCostEst: number;
-  demandLevel: "Very High" | "High" | "Moderate" | "Low";
+  demandLevel: "Very High" | "High" | "Moderate" | "Low" | "Verified Bulletin";
   tradeCompletionRatePercent?: number;
   isRecommended?: boolean;
   pricePerKg: number;
   previousPricePerKg?: number;
   pricePerQuintal: number;
-  priceChange: number;
-  priceChangePercent?: number;
+  priceChange: number | null;
+  priceChangePercent?: number | null;
   priceTrend: "up" | "down" | "stable";
   estimatedNetRealization?: number;
   lastUpdated?: string;
+  source?: string;
+  priceUnit?: string;
+  isStale?: boolean;
+  dataAgeHours?: number | null;
+  freshness?: MandiFreshnessReport;
   prices?: MandiPrice[];
 }
 
 export interface HistoricalPrice {
   date: string;
   dayName: string;
-  "Mumbai Vashi APMC": number;
-  "Nashik APMC": number;
-  "Pune APMC": number;
+  mandiName?: string;
+  modalPricePerKg?: number;
+  modalPricePerQuintal?: number;
+  "Mumbai Vashi APMC"?: number;
+  "Nashik APMC"?: number;
+  "Pune APMC"?: number;
 }

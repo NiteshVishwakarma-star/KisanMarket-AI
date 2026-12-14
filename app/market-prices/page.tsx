@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { PageHeader } from "@/components/common/page-header";
 import { MarketCard } from "@/components/market/market-card";
 import { MarketRanking } from "@/components/market/market-ranking";
+import MandiForecastPanel from "@/components/market/MandiForecastPanel";
 import { PriceTrend } from "@/components/dashboard/price-trend";
 import { EmptyState } from "@/components/common/empty-state";
 import SourceFreshnessPanel from "@/components/SourceFreshnessPanel";
@@ -14,18 +15,22 @@ import NetMandiReturnCalculator from "@/components/NetMandiReturnCalculator";
 import MandiPriceHistoryChart, { HistoryPoint } from "@/components/MandiPriceHistoryChart";
 import FarmerFeedbackWidget from "@/components/FarmerFeedbackWidget";
 import { mandiService } from "@/lib/services/mandi-service";
+import { predictionService } from "@/lib/services/prediction-service";
 import { saveData, getData } from "@/lib/indexedDB";
-import { Mandi, HistoricalPrice } from "@/lib/types";
-import { MOCK_MARKETS } from "@/lib/mock-data";
-import { Search, MapPin, Filter, Sparkles, Info, ArrowRight, TrendingUp, WifiOff } from "lucide-react";
+import { Mandi, HistoricalPrice, PricePrediction } from "@/lib/types";
+import { Search, MapPin, Filter, Sparkles, Info, ArrowRight, TrendingUp, WifiOff, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface CsvMandiRecord {
   date: string;
+  price_date?: string;
   mandi_name: string;
   district: string;
+  state?: string;
   crop: string;
   modal_price: number;
+  price_unit?: string;
+  source?: string;
 }
 
 interface AgmarknetRecord {
@@ -48,19 +53,29 @@ interface AgmarknetRecord {
 const OFFLINE_CACHE_KEY = "kisanmarket_agmarknet_cache";
 
 export default function MarketPricesPage() {
-  const [selectedCrop, setSelectedCrop] = useState("Red Onion");
+  const [selectedCrop, setSelectedCrop] = useState("Onion");
   const [selectedLocation, setSelectedLocation] = useState("Nashik, Maharashtra");
   const [searchTerm, setSearchTerm] = useState("");
   const [maxDistance, setMaxDistance] = useState<number>(300);
 
-  const [markets, setMarkets] = useState<Mandi[]>(MOCK_MARKETS as Mandi[]);
+  const [markets, setMarkets] = useState<Mandi[]>([]);
   const [historyData, setHistoryData] = useState<HistoricalPrice[]>([]);
   const [csvRows, setCsvRows] = useState<CsvMandiRecord[]>([]);
+  const [prediction, setPrediction] = useState<PricePrediction | null>(null);
+  const [predictionLoading, setPredictionLoading] = useState(false);
 
-  // Integrated Localhost KisanAI Agmarknet + History + Net Calculator state
   const [agmarknetRecords, setAgmarknetRecords] = useState<AgmarknetRecord[]>([]);
   const [selectedStateFilter, setSelectedStateFilter] = useState("");
   const [availableStates, setAvailableStates] = useState<string[]>([]);
+  const [availableCommodities, setAvailableCommodities] = useState<string[]>([
+    "Onion",
+    "Tomato",
+    "Potato",
+    "Soyabean",
+    "Wheat",
+    "Cotton",
+    "Banana",
+  ]);
   const [historyDays, setHistoryDays] = useState(30);
   const [historySeries, setHistorySeries] = useState<{
     commodity: string;
@@ -72,14 +87,20 @@ export default function MarketPricesPage() {
     sourceType: string;
     isStale: boolean;
     lastUpdated: string | null;
+    latestDataDate?: string | null;
+    dataAgeHours?: number | null;
+    priceUnit?: string;
     warning?: string;
   }>({
-    source: "Agmarknet / Backend Mandi Service",
-    sourceType: "reference_snapshot",
+    source: "Verified APMC Records",
+    sourceType: "historical_db",
     isStale: true,
     lastUpdated: null,
+    latestDataDate: null,
+    priceUnit: "Rs/Quintal",
   });
   const [isOfflineCache, setIsOfflineCache] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const [calcSelection, setCalcSelection] = useState<{
     commodity?: string;
@@ -87,17 +108,28 @@ export default function MarketPricesPage() {
     modalPrice?: number;
   }>({});
 
+  const selectedDistrict = selectedLocation.split(",")[0].trim() || "Nashik";
+
   useEffect(() => {
+    let active = true;
     async function loadData() {
-      const [marketsData, trendData] = await Promise.all([
-        mandiService.getMarkets({ crop: selectedCrop, maxDistance, search: searchTerm }),
-        mandiService.getHistoricalPrices(selectedCrop),
+      setPredictionLoading(true);
+      const [marketsRes, trendData, predData] = await Promise.all([
+        mandiService.getMarketsWithMeta({ crop: selectedCrop, maxDistance, search: searchTerm }),
+        mandiService.getHistoricalPrices(selectedCrop, selectedDistrict),
+        predictionService.getPrediction(selectedCrop, selectedDistrict),
       ]);
-      setMarkets(marketsData);
+      if (!active) return;
+      setMarkets(marketsRes.markets);
       setHistoryData(trendData);
+      setPrediction(predData);
+      setPredictionLoading(false);
     }
     loadData();
-  }, [selectedCrop, maxDistance, searchTerm]);
+    return () => {
+      active = false;
+    };
+  }, [selectedCrop, selectedDistrict, maxDistance, searchTerm, refreshTick]);
 
   useEffect(() => {
     fetch("/api/mandi-prices?all=true", { cache: "no-store" })
@@ -105,6 +137,10 @@ export default function MarketPricesPage() {
       .then((d) => {
         if (d.success && Array.isArray(d.rows)) {
           setCsvRows(d.rows);
+          const uniqueCrops = Array.from(
+            new Set<string>(d.rows.map((r: CsvMandiRecord) => String(r.crop)))
+          ).sort();
+          if (uniqueCrops.length > 0) setAvailableCommodities(uniqueCrops);
           if (d.rows[0] && !calcSelection.modalPrice) {
             setCalcSelection({
               commodity: d.rows[0].crop,
@@ -115,58 +151,75 @@ export default function MarketPricesPage() {
         }
       })
       .catch(() => null);
-  }, [calcSelection.modalPrice]);
+  }, [calcSelection.modalPrice, refreshTick]);
 
-  const loadAgmarknetIntelligence = useCallback(async () => {
-    const queryCrop = selectedCrop.toLowerCase().includes("onion") ? "Onion" : selectedCrop;
-    const params = new URLSearchParams({
-      days: String(historyDays),
-    });
-    if (searchTerm.trim()) params.set("q", searchTerm.trim());
-    if (selectedStateFilter) params.set("state", selectedStateFilter);
-    if (!searchTerm.trim() && queryCrop) params.set("commodity", queryCrop);
+  const loadAgmarknetIntelligence = useCallback(
+    async (forceRefresh = false) => {
+      const params = new URLSearchParams({ days: String(historyDays) });
+      if (forceRefresh) params.set("refresh", "true");
+      if (searchTerm.trim()) params.set("q", searchTerm.trim());
+      if (selectedStateFilter) params.set("state", selectedStateFilter);
+      if (!searchTerm.trim() && selectedCrop) params.set("commodity", selectedCrop);
 
-    try {
-      setIsOfflineCache(false);
-      const res = await fetch(`/api/market-prices?${params.toString()}`);
-      if (!res.ok) throw new Error("Market intelligence API error");
-      const data = await res.json();
-      setAgmarknetRecords(Array.isArray(data?.records) ? data.records : []);
-      if (data?.facets?.states) setAvailableStates(data.facets.states);
-      if (data?.history) setHistorySeries(data.history);
-      if (data?.meta) setMarketMeta(data.meta);
-      await saveData(OFFLINE_CACHE_KEY, data, 12 * 60 * 60 * 1000).catch(() => {});
-    } catch {
-      const cached = await getData<{
-        records?: AgmarknetRecord[];
-        facets?: { states?: string[] };
-        history?: { commodity: string; points: HistoryPoint[]; missingDataNote?: string };
-        meta?: typeof marketMeta;
-      }>(OFFLINE_CACHE_KEY).catch(() => null);
-      if (cached?.records) {
-        setAgmarknetRecords(cached.records);
-        if (cached.facets?.states) setAvailableStates(cached.facets.states);
-        if (cached.history) setHistorySeries(cached.history);
-        if (cached.meta) setMarketMeta({ ...cached.meta, isStale: true });
-        setIsOfflineCache(true);
+      try {
+        setIsOfflineCache(false);
+        const res = await fetch(`/api/market-prices?${params.toString()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("Market intelligence API error");
+        const data = await res.json();
+        setAgmarknetRecords(Array.isArray(data?.records) ? data.records : []);
+        if (data?.facets?.states) setAvailableStates(data.facets.states);
+        if (data?.history) setHistorySeries(data.history);
+        if (data?.meta) {
+          setMarketMeta({
+            source: data.meta.source,
+            sourceType: data.meta.sourceType,
+            isStale: Boolean(data.meta.isStale),
+            lastUpdated: data.meta.lastSuccessfulFetch || data.meta.fetchedAt || null,
+            latestDataDate: data.meta.latestDataDate || data.meta.lastUpdated || null,
+            dataAgeHours: data.meta.dataAgeHours ?? null,
+            priceUnit: data.meta.priceUnit || "Rs/Quintal",
+            warning: data.meta.warning,
+          });
+        }
+        await saveData(OFFLINE_CACHE_KEY, data, 12 * 60 * 60 * 1000).catch(() => {});
+      } catch {
+        const cached = await getData<{
+          records?: AgmarknetRecord[];
+          facets?: { states?: string[] };
+          history?: { commodity: string; points: HistoryPoint[]; missingDataNote?: string };
+          meta?: typeof marketMeta;
+        }>(OFFLINE_CACHE_KEY).catch(() => null);
+        if (cached?.records) {
+          setAgmarknetRecords(cached.records);
+          if (cached.facets?.states) setAvailableStates(cached.facets.states);
+          if (cached.history) setHistorySeries(cached.history);
+          if (cached.meta) setMarketMeta({ ...cached.meta, isStale: true });
+          setIsOfflineCache(true);
+        }
       }
-    }
-  }, [selectedCrop, searchTerm, selectedStateFilter, historyDays]);
+    },
+    [selectedCrop, searchTerm, selectedStateFilter, historyDays]
+  );
 
   useEffect(() => {
-    const t = setTimeout(() => loadAgmarknetIntelligence(), 180);
+    const t = setTimeout(() => loadAgmarknetIntelligence(false), 180);
     return () => clearTimeout(t);
-  }, [loadAgmarknetIntelligence]);
+  }, [loadAgmarknetIntelligence, refreshTick]);
 
-  const cropsList = [
-    { name: "Red Onion", rate: "₹27.00/kg" },
-    { name: "Tomato", rate: "₹27.00/kg" },
-    { name: "Potato", rate: "₹22.00/kg" },
-    { name: "Soybean", rate: "₹46.00/kg" },
-    { name: "Wheat", rate: "₹31.00/kg" },
-  ];
+  // Derive rate badge strictly from loaded verified DB/CSV rows (never hardcoded prices)
+  const cropRateMap = new Map<string, { rateKg: number; date: string }>();
+  for (const r of csvRows) {
+    const key = r.crop.toLowerCase();
+    const existing = cropRateMap.get(key);
+    if (!existing || r.date >= existing.date) {
+      cropRateMap.set(key, {
+        rateKg: Math.round((Number(r.modal_price) / 100) * 100) / 100,
+        date: r.date,
+      });
+    }
+  }
 
-  const bestMandi = markets.find((m) => m.isRecommended) || markets[0] || MOCK_MARKETS[0];
+  const bestMandi = markets.find((m) => m.isRecommended) || markets[0];
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5EE] text-[#1C241E]">
@@ -174,23 +227,40 @@ export default function MarketPricesPage() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <PageHeader
-          title="Live APMC Market Prices & Net Calculator"
-          subtitle="Compare regional mandi modal rates, distance estimates, historical trends, and net farmer returns across India."
-          badgeText="APMC Price Benchmarks"
+          title="APMC Market Prices, Forecast & Net Calculator"
+          subtitle="Freshness-validated mandi modal rates (INR/Quintal & derived INR/kg), chronological trends, multi-horizon price forecasts, and net return math."
+          badgeText="APMC Price Intelligence"
           icon={<TrendingUp className="w-4 h-4 text-[#FACC15]" />}
           actionButton={
-            <Link href="/ai-recommendations">
-              <Button className="km-btn-press bg-[#EAB308] hover:bg-[#CA8A04] text-[#1C241E] font-bold text-xs h-11 px-5 rounded-xl gap-2">
-                <Sparkles className="w-4 h-4" />
-                <span>Get AI Recommendation</span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  loadAgmarknetIntelligence(true);
+                  setRefreshTick((t) => t + 1);
+                }}
+                className="h-11 px-4 rounded-xl border-[#DFD9C8] bg-white text-[#14452F] font-bold text-xs gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Refresh Data</span>
               </Button>
-            </Link>
+              <Link href="/ai-recommendations">
+                <Button className="km-btn-press bg-[#EAB308] hover:bg-[#CA8A04] text-[#1C241E] font-bold text-xs h-11 px-5 rounded-xl gap-2">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Get AI Recommendation</span>
+                </Button>
+              </Link>
+            </div>
           }
         />
 
         <SourceFreshnessPanel
           source={marketMeta.source}
           lastUpdated={marketMeta.lastUpdated}
+          latestDataDate={marketMeta.latestDataDate}
+          dataAgeHours={marketMeta.dataAgeHours}
+          priceUnit={marketMeta.priceUnit}
           availability={
             isOfflineCache
               ? "offline"
@@ -207,39 +277,44 @@ export default function MarketPricesPage() {
         {isOfflineCache && (
           <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             <WifiOff className="h-4 w-4 shrink-0" />
-            <span>Offline mode active: displaying last saved APMC snapshot.</span>
+            <span>Offline mode active: displaying last saved APMC snapshot from IndexedDB.</span>
           </div>
         )}
 
-        {/* Crop Quick Selector */}
+        {/* Dynamic Commodity Quick Selector */}
         <div className="space-y-2">
           <label className="text-xs font-bold uppercase tracking-wider text-[#4A564D] block">
             Select Commodity
           </label>
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {cropsList.map((c) => (
-              <button
-                key={c.name}
-                type="button"
-                onClick={() => setSelectedCrop(c.name)}
-                className={`km-btn-press flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors shrink-0 border ${
-                  selectedCrop === c.name
-                    ? "bg-[#14452F] text-white border-[#14452F]"
-                    : "bg-white text-[#1C241E] border-[#DFD9C8] hover:bg-[#EFECE2]"
-                }`}
-              >
-                <span>{c.name}</span>
-                <span
-                  className={`text-[11px] px-2 py-0.5 rounded-md tabular-nums ${
-                    selectedCrop === c.name
-                      ? "bg-[#2E7D32] text-white"
-                      : "bg-[#EFECE2] text-[#4A564D]"
+            {availableCommodities.map((cropName) => {
+              const rateInfo = cropRateMap.get(cropName.toLowerCase());
+              return (
+                <button
+                  key={cropName}
+                  type="button"
+                  onClick={() => setSelectedCrop(cropName)}
+                  className={`km-btn-press flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors shrink-0 border ${
+                    selectedCrop.toLowerCase() === cropName.toLowerCase()
+                      ? "bg-[#14452F] text-white border-[#14452F]"
+                      : "bg-white text-[#1C241E] border-[#DFD9C8] hover:bg-[#EFECE2]"
                   }`}
                 >
-                  {c.rate}
-                </span>
-              </button>
-            ))}
+                  <span>{cropName}</span>
+                  {rateInfo && (
+                    <span
+                      className={`text-[11px] px-2 py-0.5 rounded-md tabular-nums ${
+                        selectedCrop.toLowerCase() === cropName.toLowerCase()
+                          ? "bg-[#2E7D32] text-white"
+                          : "bg-[#EFECE2] text-[#4A564D]"
+                      }`}
+                    >
+                      ₹{rateInfo.rateKg.toFixed(2)}/kg ({rateInfo.date})
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -299,6 +374,9 @@ export default function MarketPricesPage() {
           </div>
         </div>
 
+        {/* Multi-Horizon ML Forecast & Freshness Panel */}
+        <MandiForecastPanel prediction={prediction} loading={predictionLoading} />
+
         {/* Best Mandi Callout */}
         {bestMandi && (
           <div className="p-5 rounded-2xl bg-[#14452F] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-[#215B3F]">
@@ -308,14 +386,15 @@ export default function MarketPricesPage() {
               </div>
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#FDE68A]">
-                  Top Net Realization Option
+                  Highest Verified Rate ({bestMandi.lastUpdated})
                 </span>
                 <h2 className="text-lg font-extrabold">
-                  {bestMandi.name} ({bestMandi.distanceKm} km)
+                  {bestMandi.name} (Est. {bestMandi.distanceKm} km)
                 </h2>
                 <p className="text-xs text-[#CDE0D2] tabular-nums">
-                  Est. Net Realization:{" "}
-                  <strong>₹{bestMandi.estimatedNetRealization?.toLocaleString("en-IN")}</strong>
+                  Est. Net Realization (500 kg):{" "}
+                  <strong>₹{bestMandi.estimatedNetRealization?.toLocaleString("en-IN")}</strong> •{" "}
+                  Modal Rate: ₹{bestMandi.pricePerQuintal.toLocaleString("en-IN")}/qtl
                 </p>
               </div>
             </div>
@@ -332,14 +411,16 @@ export default function MarketPricesPage() {
           </div>
         )}
 
-        {/* APMC Dataset Table from Main FastAPI/CSV backend */}
+        {/* APMC Dataset Table from Verified Backend */}
         {csvRows.length > 0 && (
           <div className="bg-white border border-[#DFD9C8] rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-[#DFD9C8] flex items-center justify-between">
               <h2 className="font-heading font-bold text-base text-[#14452F]">
-                Verified APMC Mandi CSV Dataset ({csvRows.length} Records)
+                Verified APMC Mandi Records ({csvRows.length} Latest Market Pairs)
               </h2>
-              <span className="text-xs font-medium text-[#4A564D]">Click any row to load into Net Return Calculator</span>
+              <span className="text-xs font-medium text-[#4A564D]">
+                Click any row to load into Net Return Calculator (INR/Quintal)
+              </span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
@@ -349,13 +430,13 @@ export default function MarketPricesPage() {
                     <th className="py-3 px-4">Crop</th>
                     <th className="py-3 px-4">District</th>
                     <th className="py-3 px-4">Modal Price (₹/Quintal)</th>
-                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Bulletin Date</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EFECE2]">
                   {csvRows.map((r) => (
                     <tr
-                      key={`${r.mandi_name}-${r.crop}-${r.date}`}
+                      key={`${r.mandi_name}-${r.crop}-${r.date}-${r.district}`}
                       onClick={() =>
                         setCalcSelection({
                           commodity: r.crop,
@@ -380,12 +461,12 @@ export default function MarketPricesPage() {
           </div>
         )}
 
-        {/* Nationwide Agmarknet Comparison Cards from Localhost Intelligence API */}
+        {/* Nationwide Agmarknet / Database Comparison Cards */}
         {agmarknetRecords.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-extrabold text-[#1C241E]">
-                All-India Agmarknet Benchmarks ({agmarknetRecords.length})
+                Verified Mandi Price Records ({agmarknetRecords.length})
               </h2>
               <span className="text-xs text-[#4A564D]">Select a mandi to pre-fill calculator</span>
             </div>
@@ -407,14 +488,15 @@ export default function MarketPricesPage() {
                         <span className="block font-extrabold text-lg text-[#14452F]">
                           ₹{item.modalPrice.toLocaleString("en-IN")}
                         </span>
-                        <span className="text-[11px] text-[#4A564D]">Rs/Quintal</span>
+                        <span className="text-[11px] text-[#4A564D]">{item.unit}</span>
                       </span>
                     </div>
                     <p className="text-xs text-[#4A564D] mt-2">
                       {item.market}, {item.district}, {item.state}
                     </p>
                     <p className="text-xs text-[#4A564D] mt-1">
-                      Min–Max: ₹{item.minPrice.toLocaleString("en-IN")} – ₹{item.maxPrice.toLocaleString("en-IN")} • {item.arrivalDate}
+                      Min–Max: ₹{item.minPrice.toLocaleString("en-IN")} – ₹{item.maxPrice.toLocaleString("en-IN")} •{" "}
+                      <strong>Date: {item.arrivalDate}</strong>
                     </p>
                   </div>
                   <button
@@ -437,9 +519,7 @@ export default function MarketPricesPage() {
         )}
 
         <div className="space-y-2">
-          <h2 className="text-base font-extrabold text-[#1C241E]">
-            Regional Mandi Rankings
-          </h2>
+          <h2 className="text-base font-extrabold text-[#1C241E]">Regional Mandi Rankings</h2>
           <MarketRanking markets={markets} />
         </div>
 
@@ -448,13 +528,13 @@ export default function MarketPricesPage() {
             <h2 className="text-base font-extrabold text-[#1C241E]">
               APMC Mandi Comparison ({markets.length} Mandis Found)
             </h2>
-            <span className="text-xs text-[#4A564D] font-medium">Sorted by Net Realization</span>
+            <span className="text-xs text-[#4A564D] font-medium">Sorted by Modal Rate / Date</span>
           </div>
 
           {markets.length === 0 ? (
             <EmptyState
-              title="No Mandis Within Selected Distance"
-              description={`No APMC mandis found within ${maxDistance} km. Try expanding the distance radius slider.`}
+              title="No Mandis Match Filter"
+              description={`No verified APMC records matched within ${maxDistance} km for ${selectedCrop}. Try expanding distance or changing crop.`}
               onResetFilters={() => setMaxDistance(400)}
             />
           ) : (
@@ -487,7 +567,9 @@ export default function MarketPricesPage() {
         <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] flex items-start gap-2.5 text-xs text-[#854D0E]">
           <Info className="w-4 h-4 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <strong>Notice:</strong> Mandi modal rates and transport quotes reflect regional APMC benchmarks and dataset snapshots. Always confirm final arrival lot pricing with your buyer or mandi commission agent.
+            <strong>Notice:</strong> Mandi modal rates reflect stored verified APMC records in{" "}
+            <code>Rs/Quintal</code> (derived <code>Rs/kg</code> divides by 100). Stale bulletins are
+            explicitly flagged above when live <code>DATA_GOV_API_KEY</code> feeds are absent.
           </p>
         </div>
       </main>

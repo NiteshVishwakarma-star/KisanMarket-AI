@@ -1,0 +1,27 @@
+name: KisanMarket AI Scheduled Mandi Refresh
+
+on:
+  schedule:
+    - cron: "0 4 * * *" # Daily 09:30 AM IST
+  workflow_dispatch:
+
+jobs:
+  refresh-mandi-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run ingestion and safe model evaluation
+        env:
+          DATA_GOV_API_KEY: ${{ secrets.DATA_GOV_API_KEY }}
+          MANDI_MAX_AGE_HOURS: "48"
+        run: python -m backend.refresh_and_retrain --retrain

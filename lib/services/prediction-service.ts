@@ -1,31 +1,47 @@
 import { PricePrediction } from "@/lib/types";
 
 export const predictionService = {
-  async getPrediction(crop: string = "Red Onion", mandiId: string = "MUMBAI-APMC"): Promise<PricePrediction> {
+  async getPrediction(
+    crop: string = "Onion",
+    district: string = "Nashik",
+    mandi?: string
+  ): Promise<PricePrediction> {
     try {
-      const res = await fetch(`/api/predictions?crop=${encodeURIComponent(crop)}&mandiId=${encodeURIComponent(mandiId)}`, { cache: "no-store" });
+      const qs = new URLSearchParams({ crop, district });
+      if (mandi) qs.set("mandi", mandi);
+      const res = await fetch(`/api/predictions?${qs.toString()}`, {
+        cache: "no-store",
+      });
       if (res.ok) {
-        const data = await res.json();
-        return data.data;
+        const json = await res.json();
+        if (json?.data) {
+          return json.data as PricePrediction;
+        }
       }
     } catch {
-      // Graceful fallback to mock data layer
+      // Explicit unavailable status returned below (never fabricate numbers!)
     }
 
     return {
       crop,
-      mandiId,
-      mandiName: "Mumbai Vashi APMC",
-      currentPricePerKg: 27.00,
-      predictedPrice3Days: 27.80,
-      predictedPrice7Days: 28.50,
-      trendDirection: "Upward",
-      confidenceScore: 0.88,
-      primaryDrivers: [
-        "Hotel & restaurant demand surge in Mumbai MMR",
-        "Reduced arrival flux from southern Maharashtra",
-        "Stable diesel freight tariffs across Nashik corridor",
-      ],
+      district,
+      mandiName: mandi || district,
+      priceUnit: "Rs/Quintal",
+      currentPricePerQuintal: null,
+      currentPricePerKg: null,
+      currentPriceDate: null,
+      predictedPrice3DaysPerKg: null,
+      predictedPrice7DaysPerKg: null,
+      trendDirection: "Unavailable",
+      predictionStatus: "service_unavailable",
+      statusMessage: "Prediction service is temporarily unreachable.",
+      dataSource: "unavailable",
+      dataIsStale: true,
+      dataAgeHours: null,
+      modelName: null,
+      modelVersion: null,
+      modelTrainedAt: null,
+      validationMetrics: null,
     };
   },
 };

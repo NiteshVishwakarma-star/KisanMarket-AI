@@ -1,5 +1,4 @@
 import { SellRecommendation } from "@/lib/types";
-import { MOCK_AI_RECOMMENDATION } from "@/lib/mock-data";
 
 export const recommendationService = {
   async getRecommendation(params: {
@@ -7,7 +6,8 @@ export const recommendationService = {
     quantityKg: number;
     qualityGrade: string;
     location: string;
-  }): Promise<SellRecommendation> {
+    horizonDays?: number;
+  }): Promise<SellRecommendation | null> {
     try {
       const res = await fetch("/api/recommendations", {
         method: "POST",
@@ -17,12 +17,13 @@ export const recommendationService = {
       });
       if (res.ok) {
         const data = await res.json();
-        return data.data;
+        if (data?.data) {
+          return data.data as SellRecommendation;
+        }
       }
     } catch {
-      // Graceful fallback to mock data layer
+      // Explicit null returned on error (never fabricate fake recommendation!)
     }
-
-    return MOCK_AI_RECOMMENDATION as SellRecommendation;
+    return null;
   },
 };

@@ -1,4 +1,4 @@
-import { Mandi } from "./mandi";
+import { MandiFreshnessReport } from "@/lib/mandi/freshness";
 
 export interface SellRecommendation {
   recommendedMarket: {
@@ -6,11 +6,16 @@ export interface SellRecommendation {
     name: string;
     location: string;
     pricePerKg: number;
+    pricePerQuintal?: number;
     distanceKm: number;
     transportCostEst: number;
     demandLevel: string;
+    lastUpdated?: string;
+    source?: string;
   };
-  timingAdvice: "SELL NOW (Peak 48h Window)" | "HOLD 24-48 HOURS" | "SELL IMMEDIATELY";
+  timingAdvice: string;
+  actionCode?: string;
+  recommendationReliable?: boolean;
   estimatedNetRealization: number;
   netRealizationPerKg: number;
   grossTerminalValue: number;
@@ -19,12 +24,14 @@ export interface SellRecommendation {
   platformCess: number;
   otherEstimatedCosts: number;
   netGainVsLocalMandi: number;
-  recommendationStrength: "High" | "Moderate" | "Strong";
+  recommendationStrength: string;
   reasons: string[];
   explanation: string;
+  freshness?: MandiFreshnessReport;
+  forecast?: Record<string, unknown>;
   riskIndicators: {
-    freightVolatility: "Low" | "Moderate" | "High";
-    spotArrivalFlux: "Low" | "Moderate" | "High";
+    freightVolatility: string;
+    spotArrivalFlux: string;
   };
   alternativeMarkets: {
     name: string;

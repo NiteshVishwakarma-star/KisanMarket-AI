@@ -1,0 +1,204 @@
+{
+  "model_version": null,
+  "trained_at": "2026-12-14T16:59:04.795674+00:00",
+  "train_data_start": "2026-08-25",
+  "train_data_end": "2026-09-01",
+  "total_daily_rows": 13,
+  "promoted": false,
+  "price_unit": "Rs/Quintal",
+  "min_series_observations_required": 18,
+  "horizons": {
+    "1": {
+      "horizon_days": 1,
+      "status": "insufficient_historical_data",
+      "supervised_samples": 0,
+      "required_samples": 20,
+      "series_diagnostics": {
+        "Banana::Jalgaon": {
+          "crop": "Banana",
+          "district": "Jalgaon",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Cotton::Amravati": {
+          "crop": "Cotton",
+          "district": "Amravati",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Cotton::Nagpur": {
+          "crop": "Cotton",
+          "district": "Nagpur",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Onion::Nashik": {
+          "crop": "Onion",
+          "district": "Nashik",
+          "observations": 3,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Onion::Pune": {
+          "crop": "Onion",
+          "district": "Pune",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Tomato::Nashik": {
+          "crop": "Tomato",
+          "district": "Nashik",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Tomato::Pune": {
+          "crop": "Tomato",
+          "district": "Pune",
+          "observations": 4,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Tomato::Satara": {
+          "crop": "Tomato",
+          "district": "Satara",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        }
+      }
+    },
+    "3": {
+      "horizon_days": 3,
+      "status": "insufficient_historical_data",
+      "supervised_samples": 0,
+      "required_samples": 20,
+      "series_diagnostics": {
+        "Banana::Jalgaon": {
+          "crop": "Banana",
+          "district": "Jalgaon",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Cotton::Amravati": {
+          "crop": "Cotton",
+          "district": "Amravati",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Cotton::Nagpur": {
+          "crop": "Cotton",
+          "district": "Nagpur",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Onion::Nashik": {
+          "crop": "Onion",
+          "district": "Nashik",
+          "observations": 3,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Onion::Pune": {
+          "crop": "Onion",
+          "district": "Pune",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Tomato::Nashik": {
+          "crop": "Tomato",
+          "district": "Nashik",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Tomato::Pune": {
+          "crop": "Tomato",
+          "district": "Pune",
+          "observations": 4,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Tomato::Satara": {
+          "crop": "Tomato",
+          "district": "Satara",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        }
+      }
+    },
+    "7": {
+      "horizon_days": 7,
+      "status": "insufficient_historical_data",
+      "supervised_samples": 0,
+      "required_samples": 20,
+      "series_diagnostics": {
+        "Banana::Jalgaon": {
+          "crop": "Banana",
+          "district": "Jalgaon",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Cotton::Amravati": {
+          "crop": "Cotton",
+          "district": "Amravati",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Cotton::Nagpur": {
+          "crop": "Cotton",
+          "district": "Nagpur",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Onion::Nashik": {
+          "crop": "Onion",
+          "district": "Nashik",
+          "observations": 3,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Onion::Pune": {
+          "crop": "Onion",
+          "district": "Pune",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Tomato::Nashik": {
+          "crop": "Tomato",
+          "district": "Nashik",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Tomato::Pune": {
+          "crop": "Tomato",
+          "district": "Pune",
+          "observations": 4,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        },
+        "Tomato::Satara": {
+          "crop": "Tomato",
+          "district": "Satara",
+          "observations": 1,
+          "required_observations": 18,
+          "status": "insufficient_historical_data"
+        }
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -12,79 +13,108 @@ import { RecommendationCard } from "@/components/dashboard/recommendation-card";
 import { PriceTrend } from "@/components/dashboard/price-trend";
 import { BuyerMatches } from "@/components/dashboard/buyer-matches";
 import { MarketAlertCard } from "@/components/dashboard/market-alert";
+import SourceFreshnessPanel from "@/components/SourceFreshnessPanel";
+import MandiForecastPanel from "@/components/market/MandiForecastPanel";
 import { mandiService } from "@/lib/services/mandi-service";
+import { recommendationService } from "@/lib/services/recommendation-service";
+import { predictionService } from "@/lib/services/prediction-service";
 import { buyerService } from "@/lib/services/buyer-service";
 import { marketplaceService } from "@/lib/services/marketplace-service";
 import { EditListingModal } from "@/components/marketplace/edit-listing-modal";
 import { useAuth } from "@/lib/auth-context";
-import { Mandi, Buyer, HistoricalPrice } from "@/lib/types";
+import { Mandi, Buyer, HistoricalPrice, SellRecommendation, PricePrediction } from "@/lib/types";
 import { MarketplaceProduct } from "@/lib/types/marketplace";
-import {
-  MOCK_CURRENT_PRODUCE,
-  MOCK_MARKETS,
-  MOCK_AI_RECOMMENDATION,
-  MOCK_PRICE_TRENDS,
-  MOCK_BUYERS,
-  MOCK_MARKET_ALERT,
-} from "@/lib/mock-data";
+import { MandiFreshnessReport } from "@/lib/mandi/freshness";
+import { MOCK_CURRENT_PRODUCE } from "@/lib/mock-data";
 import { ArrowRight, Store, Pencil } from "lucide-react";
 
 export default function FarmerDashboardPage() {
   const { user } = useAuth();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [selectedCrop, setSelectedCrop] = useState("Red Onion");
+  const [selectedCrop, setSelectedCrop] = useState("Onion");
 
-  const [markets, setMarkets] = useState<Mandi[]>(MOCK_MARKETS as Mandi[]);
-  const [buyers, setBuyers] = useState<Buyer[]>(MOCK_BUYERS as Buyer[]);
-  const [historyData, setHistoryData] = useState<HistoricalPrice[]>(MOCK_PRICE_TRENDS);
+  const [markets, setMarkets] = useState<Mandi[]>([]);
+  const [freshness, setFreshness] = useState<MandiFreshnessReport | null>(null);
+  const [buyers, setBuyers] = useState<Buyer[]>([]);
+  const [historyData, setHistoryData] = useState<HistoricalPrice[]>([]);
+  const [recommendation, setRecommendation] = useState<SellRecommendation | null>(null);
+  const [prediction, setPrediction] = useState<PricePrediction | null>(null);
   const [userListings, setUserListings] = useState<MarketplaceProduct[]>([]);
   const [editingListing, setEditingListing] = useState<MarketplaceProduct | null>(null);
+
+  const farmerDistrict = user?.district || "Nashik";
+  const farmerState = user?.state || "Maharashtra";
 
   const farmerData = {
     id: `FARMER-${user?.user_id || "GUEST"}`,
     name: user?.full_name || "Farmer",
-    location: user?.village
-      ? `${user.village}, ${user.district || "Nashik"}`
-      : user?.district || "Nashik",
+    location: user?.village ? `${user.village}, ${farmerDistrict}` : farmerDistrict,
     village: user?.village || "",
-    district: user?.district || "Nashik",
-    state: user?.state || "Maharashtra",
-    hubRegion: `${user?.district || "Nashik"} APMC Hub`,
+    district: farmerDistrict,
+    state: farmerState,
+    hubRegion: `${farmerDistrict} APMC Hub`,
     fpoName: "KisanMarket Verified Grower",
     avatarUrl: "",
     language: (user?.preferred_language as "EN" | "HI" | "MR") || "HI",
     phone: user?.mobile || "",
     preferredCrops: user?.crops
       ? user.crops.split(",").map((c) => c.trim())
-      : ["Red Onion", "Tomato"],
-    preferredMarkets: ["Mumbai Vashi APMC", "Nashik APMC"],
+      : ["Onion", "Tomato"],
+    preferredMarkets: [`${farmerDistrict} APMC`],
     farmSizeAcres: parseInt(user?.farm_size || "5", 10) || 5,
     soilType: "Black Alluvial",
     irrigationSource: "Drip Irrigation",
   };
 
   useEffect(() => {
+    let active = true;
     async function loadDashboardData() {
-      const cropQuery = selectedCrop.toLowerCase().includes("onion") ? "Onion" : "Tomato";
-      const [marketsData, buyersData, trendData] = await Promise.all([
-        mandiService.getMarkets({ crop: cropQuery }),
-        buyerService.getBuyers({ crop: cropQuery }),
-        mandiService.getHistoricalPrices(cropQuery),
+      const [marketsRes, buyersData, trendData, recData, predData] = await Promise.all([
+        mandiService.getMarketsWithMeta({ crop: selectedCrop }),
+        buyerService.getBuyers({ crop: selectedCrop }),
+        mandiService.getHistoricalPrices(selectedCrop, farmerDistrict),
+        recommendationService.getRecommendation({
+          crop: selectedCrop,
+          quantityKg: 500,
+          qualityGrade: "Grade A",
+          location: `${farmerDistrict}, ${farmerState}`,
+        }),
+        predictionService.getPrediction(selectedCrop, farmerDistrict),
       ]);
 
       try {
         const myProducts = await marketplaceService.getMyListings("all");
-        setUserListings(myProducts);
+        if (active) setUserListings(myProducts);
       } catch {
         // Non-fatal
       }
 
-      setMarkets(marketsData);
+      if (!active) return;
+      setMarkets(marketsRes.markets);
+      setFreshness(marketsRes.freshness);
       setBuyers(buyersData);
       setHistoryData(trendData);
+      setRecommendation(recData);
+      setPrediction(predData);
     }
     loadDashboardData();
-  }, [selectedCrop, user?.district]);
+    return () => {
+      active = false;
+    };
+  }, [selectedCrop, farmerDistrict, farmerState]);
+
+  const freshnessAlert = freshness
+    ? {
+        id: "FRESHNESS-STATUS",
+        title: freshness.is_stale
+          ? `Historical Data Alert (${freshness.latest_data_date || "Date N/A"})`
+          : `Verified Bulletin (${freshness.latest_data_date})`,
+        message: freshness.freshness_message,
+        type: freshness.is_stale ? ("warning" as const) : ("positive" as const),
+        timestamp: freshness.latest_data_date || "Unknown date",
+      }
+    : null;
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#F7F5EE]">
@@ -121,9 +151,24 @@ export default function FarmerDashboardPage() {
             produce={MOCK_CURRENT_PRODUCE}
             selectedCommodity={selectedCrop}
             onSelectCommodity={(crop) => setSelectedCrop(crop)}
+            latestDataDate={freshness?.latest_data_date}
+            dataIsStale={freshness?.is_stale ?? true}
           />
 
-          <MarketAlertCard alert={MOCK_MARKET_ALERT} />
+          {freshness && (
+            <SourceFreshnessPanel
+              source={freshness.source}
+              lastUpdated={freshness.last_successful_fetch || freshness.fetched_at}
+              latestDataDate={freshness.latest_data_date}
+              dataAgeHours={freshness.data_age_hours}
+              priceUnit={freshness.price_unit}
+              availability={freshness.is_stale ? "reference" : "live"}
+              isStale={freshness.is_stale}
+              staleMessage={freshness.freshness_message}
+            />
+          )}
+
+          {freshnessAlert && <MarketAlertCard alert={freshnessAlert} />}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-4 space-y-4">
@@ -131,7 +176,7 @@ export default function FarmerDashboardPage() {
                 <h2 className="text-lg font-bold text-[#1C241E]">My Crop Lots</h2>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#EFECE2] text-[#14452F] border border-[#DFD9C8]">
-                    {userListings.length > 0 ? `${userListings.length} Lots` : "1 Reference Lot"}
+                    {userListings.length > 0 ? `${userListings.length} Lots` : "No Active Lots"}
                   </span>
                   <Link
                     href="/my-listings"
@@ -195,11 +240,24 @@ export default function FarmerDashboardPage() {
             </div>
 
             <div className="lg:col-span-8">
-              <RecommendationCard recommendation={MOCK_AI_RECOMMENDATION} />
+              <RecommendationCard
+                recommendation={recommendation}
+                cropName={selectedCrop}
+                quantityKg={500}
+                onViewAnalysis={() => router.push("/ai-recommendations")}
+                onCompareMarkets={() => router.push("/market-prices")}
+              />
             </div>
           </div>
 
-          <MarketSnapshot markets={markets} />
+          <MandiForecastPanel prediction={prediction} />
+
+          <MarketSnapshot
+            markets={markets}
+            isStale={freshness?.is_stale ?? true}
+            latestDataDate={freshness?.latest_data_date}
+            onSelectMarket={() => router.push("/market-prices")}
+          />
 
           <PriceTrend data={historyData} cropName={selectedCrop} />
 
