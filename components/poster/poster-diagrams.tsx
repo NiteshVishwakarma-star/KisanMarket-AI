@@ -43,17 +43,34 @@ export function PosterDiagram({ diagramKey, config, isPrintMode }: PosterDiagram
       { key: "client", x: 165, y: 12, w: 270, h: 36, label: diagrams.systemArchNodes.client, fill: palette.surface, stroke: palette.primary, text: palette.text },
       { key: "frontend", x: 90, y: 64, w: 420, h: 40, label: diagrams.systemArchNodes.frontend, fill: palette.primary, stroke: palette.primary, text: "#FFFFFF" },
       { key: "api", x: 110, y: 120, w: 380, h: 38, label: diagrams.systemArchNodes.api, fill: palette.secondary, stroke: palette.secondary, text: "#FFFFFF" },
-      { key: "supabase", x: 12, y: 184, w: 185, h: 64, label: diagrams.systemArchNodes.supabase, fill: palette.surface, stroke: palette.primary, text: palette.text },
-      { key: "fastapi", x: 208, y: 184, w: 185, h: 64, label: diagrams.systemArchNodes.fastapi, fill: palette.surface, stroke: palette.secondary, text: palette.text },
-      { key: "aiLayer", x: 404, y: 184, w: 184, h: 64, label: diagrams.systemArchNodes.aiLayer, fill: palette.surface, stroke: palette.accent, text: palette.text },
+      { key: "supabase", x: 10, y: 182, w: 186, h: 74, label: diagrams.systemArchNodes.supabase, fill: palette.surface, stroke: palette.primary, text: palette.text },
+      { key: "fastapi", x: 207, y: 182, w: 186, h: 74, label: diagrams.systemArchNodes.fastapi, fill: palette.surface, stroke: palette.secondary, text: palette.text },
+      { key: "aiLayer", x: 404, y: 182, w: 186, h: 74, label: diagrams.systemArchNodes.aiLayer, fill: palette.surface, stroke: palette.accent, text: palette.text },
     ];
+
+    const wrapSvgLabel = (txt: string, maxChars: number): string[] => {
+      const words = txt.split(/\s+/);
+      const lines: string[] = [];
+      let cur = "";
+      for (const w of words) {
+        const next = cur ? `${cur} ${w}` : w;
+        if (next.length <= maxChars) {
+          cur = next;
+        } else {
+          if (cur) lines.push(cur);
+          cur = w;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines.slice(0, 3);
+    };
 
     return (
       <div className="space-y-2">
         <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: palette.primary }}>
           {diagrams.systemArchTitle}
         </p>
-        <svg viewBox="0 0 600 260" className="w-full h-auto rounded-xl border p-1.5" style={{ backgroundColor: palette.background, borderColor: palette.border }}>
+        <svg viewBox="0 0 600 270" className="w-full h-auto rounded-xl border p-1.5" style={{ backgroundColor: palette.background, borderColor: palette.border }}>
           <defs>
             <marker id="arrow-arch" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M 0 1 L 10 5 L 0 9 z" fill={palette.primary} />
@@ -62,16 +79,18 @@ export function PosterDiagram({ diagramKey, config, isPrintMode }: PosterDiagram
           {/* Vertical arrows */}
           <line x1="300" y1="48" x2="300" y2="62" stroke={palette.primary} strokeWidth="2" markerEnd="url(#arrow-arch)" />
           <line x1="300" y1="104" x2="300" y2="118" stroke={palette.primary} strokeWidth="2" markerEnd="url(#arrow-arch)" />
-          <line x1="190" y1="158" x2="104" y2="182" stroke={palette.primary} strokeWidth="1.8" markerEnd="url(#arrow-arch)" />
-          <line x1="300" y1="158" x2="300" y2="182" stroke={palette.secondary} strokeWidth="1.8" markerEnd="url(#arrow-arch)" />
-          <line x1="410" y1="158" x2="496" y2="182" stroke={palette.accent} strokeWidth="1.8" markerEnd="url(#arrow-arch)" />
+          <line x1="190" y1="158" x2="103" y2="180" stroke={palette.primary} strokeWidth="1.8" markerEnd="url(#arrow-arch)" />
+          <line x1="300" y1="158" x2="300" y2="180" stroke={palette.secondary} strokeWidth="1.8" markerEnd="url(#arrow-arch)" />
+          <line x1="410" y1="158" x2="497" y2="180" stroke={palette.accent} strokeWidth="1.8" markerEnd="url(#arrow-arch)" />
 
           {nodes.map((n) => {
             const isSel = !isPrintMode && selectedNode === n.key;
-            const words = n.label.split(" ");
-            const mid = Math.ceil(words.length / 2);
-            const line1 = n.w > 220 ? n.label : words.slice(0, mid).join(" ");
-            const line2 = n.w > 220 ? "" : words.slice(mid).join(" ");
+            const lines =
+              n.w > 220 ? [n.label] : wrapSvgLabel(n.label, 25);
+            const startY =
+              lines.length === 1
+                ? n.y + n.h / 2 + 4
+                : n.y + (n.h - (lines.length - 1) * 14) / 2 + 3;
 
             return (
               <g
@@ -89,16 +108,25 @@ export function PosterDiagram({ diagramKey, config, isPrintMode }: PosterDiagram
                   stroke={isSel ? palette.accent : n.stroke}
                   strokeWidth={isSel ? "2.8" : "1.5"}
                 />
-                {line2 ? (
-                  <text x={n.x + n.w / 2} y={n.y + 24} textAnchor="middle" fill={n.text} fontSize="10.5" fontWeight="700">
-                    <tspan x={n.x + n.w / 2} dy="0">{line1}</tspan>
-                    <tspan x={n.x + n.w / 2} dy="14" fontSize="9.5" fontWeight="600">{line2}</tspan>
-                  </text>
-                ) : (
-                  <text x={n.x + n.w / 2} y={n.y + n.h / 2 + 4} textAnchor="middle" fill={n.text} fontSize="11" fontWeight="700">
-                    {line1}
-                  </text>
-                )}
+                <text
+                  x={n.x + n.w / 2}
+                  y={startY}
+                  textAnchor="middle"
+                  fill={n.text}
+                  fontSize={n.w > 220 ? "10.8" : "9.5"}
+                  fontWeight="700"
+                >
+                  {lines.map((ln, lIdx) => (
+                    <tspan
+                      key={lIdx}
+                      x={n.x + n.w / 2}
+                      dy={lIdx === 0 ? "0" : "14"}
+                      fontWeight={lIdx === 0 ? "700" : "600"}
+                    >
+                      {ln}
+                    </tspan>
+                  ))}
+                </text>
               </g>
             );
           })}
