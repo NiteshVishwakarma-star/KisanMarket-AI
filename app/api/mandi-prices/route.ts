@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
   const district = sp.get("district") || "";
   const mandi = sp.get("mandi") || "";
   const state = sp.get("state") || "";
+  const forceRefresh = sp.get("refresh") === "true";
 
   const fastApiPath = `/api/mandi-prices?${sp.toString()}`;
   const proxied = await proxyBackendJson<Record<string, unknown>>(fastApiPath);
@@ -23,7 +24,12 @@ export async function GET(request: NextRequest) {
   }
 
   if (all) {
-    const dataset = await fetchVerifiedMandiDataset();
+    const dataset = await fetchVerifiedMandiDataset({
+      crop: crop || undefined,
+      district: district || undefined,
+      state: state || undefined,
+      forceRefresh,
+    });
     const filtered = dataset.rows.filter((r) => {
       if (crop && !cropsMatch(r.crop, crop)) return false;
       if (district && r.district.toLowerCase() !== district.trim().toLowerCase()) return false;
@@ -73,6 +79,11 @@ export async function GET(request: NextRequest) {
       ...systemFreshness,
       success: true,
       price_unit: "Rs/Quintal",
+      source_type: dataset.storageBackend,
+      live_api_configured: Boolean(dataset.liveStatus?.configured),
+      live_records_count: dataset.liveRows.length,
+      upstream_status: dataset.liveStatus?.httpStatus ?? null,
+      upstream_diagnostic: dataset.liveStatus?.diagnostic ?? null,
       rows: latestRows,
       allRows: filtered.map((r) => ({ ...r, date: r.price_date })),
       freshness: systemFreshness,
@@ -84,6 +95,7 @@ export async function GET(request: NextRequest) {
     district: district || undefined,
     mandi: mandi || undefined,
     state: state || undefined,
+    forceRefresh,
   });
 
   return NextResponse.json({
@@ -98,6 +110,9 @@ export async function GET(request: NextRequest) {
     "7_day_average_price": summary.seven_day_average_price,
     trend_status: summary.trend_status,
     price_unit: summary.price_unit,
+    live_api_configured: Boolean(summary.liveStatus?.configured),
+    upstream_status: summary.liveStatus?.httpStatus ?? null,
+    upstream_diagnostic: summary.liveStatus?.diagnostic ?? null,
     records: summary.records.map((r) => ({ ...r, date: r.price_date })),
     freshness: summary.freshness,
     error: summary.error,

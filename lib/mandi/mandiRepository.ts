@@ -3,6 +3,7 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseServerEnv } from "@/lib/supabase-server";
 import { evaluateMandiFreshness, MandiFreshnessReport, normalizeIsoDate } from "@/lib/mandi/freshness";
+import { fetchLiveAgmarknetRecords, LiveAgmarknetFetchResult } from "@/lib/mandi/dataGovClient";
 import { MANDI_HISTORY_POINTS, MANDI_REFERENCE_RECORDS } from "@/lib/mandi/referenceDataset";
 
 export interface VerifiedMandiRow {
@@ -55,6 +56,13 @@ export function normalizeCropQuery(crop: string): string {
   if (c === "red onion" || c === "pyaz" || c === "kanda") return "onion";
   if (c === "soybean") return "soyabean";
   return c;
+}
+
+export function toDataGovCommodityName(crop?: string): string | undefined {
+  if (!crop || !crop.trim()) return undefined;
+  const norm = normalizeCropQuery(crop);
+  if (!norm) return undefined;
+  return norm.charAt(0).toUpperCase() + norm.slice(1);
 }
 
 export function cropsMatch(rowCrop: string, queryCrop: string): boolean {
@@ -184,11 +192,45 @@ export async function proxyBackendJson<T = unknown>(
   }
 }
 
-export async function fetchVerifiedMandiDataset(): Promise<{
+function mergeVerifiedRows(primary: VerifiedMandiRow[], fallback: VerifiedMandiRow[]): VerifiedMandiRow[] {
+  const map = new Map<string, VerifiedMandiRow>();
+  const keyOf = (r: VerifiedMandiRow) =>
+    [
+      r.price_date,
+      r.state.toLowerCase(),
+      r.district.toLowerCase(),
+      r.mandi_name.toLowerCase(),
+      r.crop.toLowerCase(),
+      r.variety.toLowerCase(),
+      r.grade.toLowerCase(),
+    ].join("::");
+
+  for (const r of fallback) {
+    map.set(keyOf(r), r);
+  }
+  for (const r of primary) {
+    map.set(keyOf(r), r);
+  }
+  return Array.from(map.values()).sort((a, b) => a.price_date.localeCompare(b.price_date));
+}
+
+export async function fetchVerifiedMandiDataset(options?: {
+  crop?: string;
+  state?: string;
+  district?: string;
+  forceRefresh?: boolean;
+  skipLive?: boolean;
+}): Promise<{
   rows: VerifiedMandiRow[];
+  liveRows: VerifiedMandiRow[];
   lastSuccessfulFetch: string | null;
-  storageBackend: "supabase" | "local_csv_reference";
+  storageBackend: "live_agmarknet" | "cached_agmarknet" | "supabase" | "local_csv_reference";
+  liveStatus: LiveAgmarknetFetchResult | null;
 }> {
+  let historicalRows: VerifiedMandiRow[] = [];
+  let historicalFetch: string | null = null;
+  let historicalBackend: "supabase" | "local_csv_reference" = "local_csv_reference";
+
   const env = getSupabaseServerEnv();
   if (env) {
     try {
@@ -209,7 +251,7 @@ export async function fetchVerifiedMandiDataset(): Promise<{
       ]);
 
       if (!priceRes.error && Array.isArray(priceRes.data) && priceRes.data.length > 0) {
-        const rows: VerifiedMandiRow[] = priceRes.data.map((r) => ({
+        historicalRows = priceRes.data.map((r) => ({
           price_date: String(r.price_date),
           state: String(r.state || ""),
           district: String(r.district),
@@ -228,17 +270,54 @@ export async function fetchVerifiedMandiDataset(): Promise<{
           source: String(r.source || "Supabase mandi_prices"),
           fetched_at: String(r.fetched_at),
         }));
-        const lastFetch = runRes.data?.[0]?.completed_at ? String(runRes.data[0].completed_at) : null;
-        return { rows, lastSuccessfulFetch: lastFetch, storageBackend: "supabase" };
+        historicalFetch = runRes.data?.[0]?.completed_at ? String(runRes.data[0].completed_at) : null;
+        historicalBackend = "supabase";
       }
     } catch {
       // Fall through cleanly to verified repository CSV + snapshot reader
     }
   }
 
-  const rows = readCsvMandiFallback();
-  const latestFetch = rows.length > 0 ? rows[rows.length - 1].fetched_at : null;
-  return { rows, lastSuccessfulFetch: latestFetch, storageBackend: "local_csv_reference" };
+  if (historicalRows.length === 0) {
+    historicalRows = readCsvMandiFallback();
+    historicalFetch = historicalRows.length > 0 ? historicalRows[historicalRows.length - 1].fetched_at : null;
+    historicalBackend = "local_csv_reference";
+  }
+
+  if (options?.skipLive) {
+    return {
+      rows: historicalRows,
+      liveRows: [],
+      lastSuccessfulFetch: historicalFetch,
+      storageBackend: historicalBackend,
+      liveStatus: null,
+    };
+  }
+
+  const liveStatus = await fetchLiveAgmarknetRecords({
+    commodity: toDataGovCommodityName(options?.crop),
+    state: options?.state,
+    district: options?.district,
+    forceRefresh: options?.forceRefresh,
+  });
+
+  if (liveStatus.ok && liveStatus.records.length > 0) {
+    return {
+      rows: mergeVerifiedRows(liveStatus.records, historicalRows),
+      liveRows: liveStatus.records,
+      lastSuccessfulFetch: liveStatus.lastSuccessfulFetch || historicalFetch,
+      storageBackend: liveStatus.sourceType === "cached_agmarknet" ? "cached_agmarknet" : "live_agmarknet",
+      liveStatus,
+    };
+  }
+
+  return {
+    rows: historicalRows,
+    liveRows: [],
+    lastSuccessfulFetch: historicalFetch,
+    storageBackend: historicalBackend,
+    liveStatus,
+  };
 }
 
 export async function queryMandiSummary(params: {
@@ -246,6 +325,7 @@ export async function queryMandiSummary(params: {
   district?: string;
   mandi?: string;
   state?: string;
+  forceRefresh?: boolean;
 }): Promise<{
   available: boolean;
   crop: string;
@@ -260,9 +340,15 @@ export async function queryMandiSummary(params: {
   price_unit: string;
   records: VerifiedMandiRow[];
   freshness: MandiFreshnessReport;
+  liveStatus: LiveAgmarknetFetchResult | null;
   error?: string;
 }> {
-  const dataset = await fetchVerifiedMandiDataset();
+  const dataset = await fetchVerifiedMandiDataset({
+    crop: params.crop,
+    district: params.district,
+    state: params.state,
+    forceRefresh: params.forceRefresh,
+  });
   const cleanDistrict = (params.district || "").trim().toLowerCase();
   const cleanMandi = (params.mandi || "").trim().toLowerCase();
   const cleanState = (params.state || "").trim().toLowerCase();
@@ -299,6 +385,7 @@ export async function queryMandiSummary(params: {
       price_unit: "Rs/Quintal",
       records: [],
       freshness,
+      liveStatus: dataset.liveStatus,
       error: `No verified mandi price records found for ${params.crop}${params.district ? ` in ${params.district}` : ""}.`,
     };
   }
@@ -341,6 +428,7 @@ export async function queryMandiSummary(params: {
     price_unit: latest.price_unit,
     records: matched,
     freshness,
+    liveStatus: dataset.liveStatus,
   };
 }
 

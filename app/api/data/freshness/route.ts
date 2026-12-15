@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { evaluateMandiFreshness } from "@/lib/mandi/freshness";
+import { getDataGovConfig } from "@/lib/mandi/dataGovClient";
 import {
   fetchVerifiedMandiDataset,
   proxyBackendJson,
@@ -11,6 +12,7 @@ export async function GET(request: NextRequest) {
   const crop = sp.get("crop") || "";
   const district = sp.get("district") || "";
   const mandi = sp.get("mandi") || "";
+  const forceRefresh = sp.get("refresh") === "true";
 
   const proxied = await proxyBackendJson<Record<string, unknown>>(`/api/data/freshness?${sp.toString()}`);
   if (proxied.ok) {
@@ -22,13 +24,20 @@ export async function GET(request: NextRequest) {
       crop: crop || "Tomato",
       district: district || undefined,
       mandi: mandi || undefined,
+      forceRefresh,
     });
-    return NextResponse.json(summary.freshness);
+    return NextResponse.json({
+      ...summary.freshness,
+      live_provider_configured: Boolean(summary.liveStatus?.configured),
+      upstream_status: summary.liveStatus?.httpStatus ?? null,
+      upstream_diagnostic: summary.liveStatus?.diagnostic ?? null,
+    });
   }
 
-  const dataset = await fetchVerifiedMandiDataset();
+  const dataset = await fetchVerifiedMandiDataset({ forceRefresh });
   const sorted = [...dataset.rows].sort((a, b) => a.price_date.localeCompare(b.price_date));
   const latest = sorted[sorted.length - 1];
+  const { configured } = getDataGovConfig();
 
   const report = evaluateMandiFreshness({
     source: latest?.source || dataset.storageBackend,
@@ -44,7 +53,11 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ...report,
     total_records: dataset.rows.length,
-    live_provider_configured: Boolean(process.env.DATA_GOV_API_KEY?.trim()),
+    live_records_count: dataset.liveRows.length,
+    source_type: dataset.storageBackend,
+    live_provider_configured: configured,
+    upstream_status: dataset.liveStatus?.httpStatus ?? null,
+    upstream_diagnostic: dataset.liveStatus?.diagnostic ?? null,
     crops_available: Array.from(new Set(dataset.rows.map((r) => r.crop))).sort(),
     districts_available: Array.from(new Set(dataset.rows.map((r) => r.district))).sort(),
   });

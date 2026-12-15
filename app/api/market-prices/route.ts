@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rateLimit";
-import { getCachedValue, setCachedValue } from "@/lib/cache/serverCache";
-import { logApiEvent, sanitizeText, toPublicError } from "@/lib/security/sanitize";
-import { evaluateMandiFreshness, normalizeIsoDate } from "@/lib/mandi/freshness";
+import { sanitizeText } from "@/lib/security/sanitize";
+import { evaluateMandiFreshness } from "@/lib/mandi/freshness";
+import { fetchLiveAgmarknetRecords, getDataGovConfig } from "@/lib/mandi/dataGovClient";
 import {
   cropsMatch,
   fetchVerifiedMandiDataset,
+  toDataGovCommodityName,
   VerifiedMandiRow,
 } from "@/lib/mandi/mandiRepository";
 import { MandiCategory, MandiRecord } from "@/lib/mandi/referenceDataset";
-
-const MARKET_CACHE_TTL_MS = 30 * 60 * 1000;
-const DEFAULT_DATA_GOV_RESOURCE = "9ef84268-d588-465a-a308-a864a43d0070";
 
 function classifyCommodityCategory(commodity: string): MandiCategory {
   const c = commodity.toLowerCase();
@@ -24,50 +22,9 @@ function classifyCommodityCategory(commodity: string): MandiCategory {
   return "cashcrops";
 }
 
-interface DataGovRecordRaw {
-  state?: string;
-  district?: string;
-  market?: string;
-  commodity?: string;
-  variety?: string;
-  grade?: string;
-  arrival_date?: string;
-  min_price?: string | number;
-  max_price?: string | number;
-  modal_price?: string | number;
-}
-
-async function fetchDataGovWithRetry(url: string, maxRetries = 2): Promise<{ records: DataGovRecordRaw[] }> {
-  let lastError: Error = new Error("Agmarknet request failed");
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(12000), cache: "no-store" });
-      if (res.status === 429) {
-        const retrySec = Number(res.headers.get("Retry-After") || "2");
-        if (attempt < maxRetries) {
-          await new Promise((r) => setTimeout(r, Math.min(retrySec, 4) * 1000));
-          continue;
-        }
-        throw new Error("Agmarknet API rate limited (HTTP 429)");
-      }
-      if (!res.ok) {
-        throw new Error(`Agmarknet API status ${res.status}`);
-      }
-      const json = (await res.json()) as { records?: DataGovRecordRaw[] };
-      return { records: Array.isArray(json.records) ? json.records : [] };
-    } catch (err) {
-      lastError = err instanceof Error ? err : new Error("Network failure");
-      if (attempt < maxRetries) {
-        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
-      }
-    }
-  }
-  throw lastError;
-}
-
-function toMandiRecord(r: VerifiedMandiRow, idx: number): MandiRecord {
+function toMandiRecord(r: VerifiedMandiRow, idx: number, prefix: string): MandiRecord {
   return {
-    id: `db-${idx}-${r.crop.toLowerCase().replace(/\s+/g, "-")}-${r.price_date}`,
+    id: `${prefix}-${idx}-${r.crop.toLowerCase().replace(/\s+/g, "-")}-${r.price_date}`,
     commodity: r.crop,
     category: classifyCommodityCategory(r.crop),
     variety: r.variety,
@@ -131,14 +88,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const historyDays = Number.isFinite(daysParam) && daysParam > 0 ? Math.min(daysParam, 365) : 30;
   const forceRefresh = searchParams.get("refresh") === "true";
 
-  const dataGovKey = process.env.DATA_GOV_API_KEY?.trim();
-  const resourceId = process.env.DATA_GOV_MANDI_RESOURCE_ID?.trim() || DEFAULT_DATA_GOV_RESOURCE;
-  const cacheKey = `agmarknet:${state.toLowerCase()}:${commodity.toLowerCase()}`;
+  const { configured } = getDataGovConfig();
+  const historicalDataset = await fetchVerifiedMandiDataset({ skipLive: true });
 
-  const dataset = await fetchVerifiedMandiDataset();
   const dbRowsAsRecords: MandiRecord[] = [];
   const latestPair = new Map<string, VerifiedMandiRow>();
-  for (const r of dataset.rows) {
+  for (const r of historicalDataset.rows) {
     const pairKey = `${r.mandi_name.toLowerCase()}__${r.crop.toLowerCase()}__${r.variety.toLowerCase()}`;
     const prev = latestPair.get(pairKey);
     if (!prev || r.price_date >= prev.price_date) {
@@ -147,101 +102,45 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
   Array.from(latestPair.values())
     .sort((a, b) => b.price_date.localeCompare(a.price_date))
-    .forEach((r, idx) => dbRowsAsRecords.push(toMandiRecord(r, idx)));
+    .forEach((r, idx) => dbRowsAsRecords.push(toMandiRecord(r, idx, "db")));
 
   let baseRecords: MandiRecord[] = dbRowsAsRecords;
+  let liveRows: VerifiedMandiRow[] = [];
   let sourceType: "live_agmarknet" | "cached_agmarknet" | "historical_db" = "historical_db";
-  let sourceLabel = "Supabase / Repository Verified Historical Records";
-  let fetchedAt: string | null = dataset.lastSuccessfulFetch;
-  let lastSuccessfulFetch: string | null = dataset.lastSuccessfulFetch;
+  let sourceLabel = "Verified Historical APMC Records (backend/mandi_data.csv & Snapshot)";
+  let fetchedAt: string | null = historicalDataset.lastSuccessfulFetch;
+  let lastSuccessfulFetch: string | null = historicalDataset.lastSuccessfulFetch;
+  let upstreamStatus: number | null = null;
+  let upstreamDiagnostic: string | null = null;
   let warning: string | undefined;
 
-  if (dataGovKey) {
-    const cached = forceRefresh
-      ? { hit: false, isStale: false, value: null, cachedAt: null, source: null }
-      : getCachedValue<MandiRecord[]>(cacheKey, false);
+  if (configured) {
+    const liveResult = await fetchLiveAgmarknetRecords({
+      state,
+      commodity: toDataGovCommodityName(commodity),
+      district,
+      forceRefresh,
+    });
+    upstreamStatus = liveResult.httpStatus;
+    upstreamDiagnostic = liveResult.diagnostic;
 
-    if (cached.hit && cached.value) {
-      baseRecords = cached.value;
-      sourceType = "cached_agmarknet";
-      sourceLabel = "Government of India Open Data (Agmarknet API — Server Cached)";
-      fetchedAt = new Date(cached.cachedAt!).toISOString();
+    if (liveResult.ok && liveResult.records.length > 0) {
+      liveRows = liveResult.records;
+      baseRecords = liveResult.records.map((r, idx) => toMandiRecord(r, idx, "live"));
+      sourceType = liveResult.sourceType === "cached_agmarknet" ? "cached_agmarknet" : "live_agmarknet";
+      sourceLabel =
+        sourceType === "cached_agmarknet"
+          ? "Government of India Open Data (Agmarknet API — Server Cached)"
+          : "Government of India Open Data (Agmarknet Official API)";
+      fetchedAt = liveResult.fetchedAt;
+      lastSuccessfulFetch = liveResult.lastSuccessfulFetch;
     } else {
-      try {
-        const params = new URLSearchParams({
-          "api-key": dataGovKey,
-          format: "json",
-          limit: "200",
-        });
-        if (state) params.set("filters[state]", state);
-        if (commodity) params.set("filters[commodity]", commodity);
-        if (district) params.set("filters[district]", district);
-
-        const upstreamUrl = `https://api.data.gov.in/resource/${encodeURIComponent(resourceId)}?${params.toString()}`;
-        const json = await fetchDataGovWithRetry(upstreamUrl, 2);
-        const nowIso = new Date().toISOString();
-
-        const normalized: MandiRecord[] = [];
-        const dedupKeys = new Set<string>();
-        json.records.forEach((r, idx) => {
-          const modal = Number(r.modal_price);
-          const dateIso = normalizeIsoDate(r.arrival_date);
-          if (!Number.isFinite(modal) || modal <= 0 || !dateIso || !r.commodity) return;
-          const minP = Number(r.min_price);
-          const maxP = Number(r.max_price);
-          const com = sanitizeText(r.commodity, 80);
-          const st = sanitizeText(r.state, 60) || "India";
-          const dist = sanitizeText(r.district, 60) || "Unknown District";
-          const mkt = sanitizeText(r.market, 80) || "APMC Mandi";
-          const varName = sanitizeText(r.variety, 60) || "General";
-          const grd = sanitizeText(r.grade, 40) || "FAQ";
-          const dedup = `${dateIso}::${st}::${dist}::${mkt}::${com}::${varName}::${grd}`.toLowerCase();
-          if (dedupKeys.has(dedup)) return;
-          dedupKeys.add(dedup);
-
-          normalized.push({
-            id: `live-${idx}-${com.toLowerCase().replace(/\s+/g, "-")}-${dateIso}`,
-            commodity: com,
-            category: classifyCommodityCategory(com),
-            variety: varName,
-            grade: grd,
-            state: st,
-            district: dist,
-            market: mkt,
-            minPrice: Number.isFinite(minP) && minP > 0 ? Math.round(minP) : Math.round(modal),
-            maxPrice: Number.isFinite(maxP) && maxP > 0 ? Math.round(maxP) : Math.round(modal),
-            modalPrice: Math.round(modal),
-            arrivalDate: dateIso,
-            unit: "Rs/Quintal",
-            source: "Agmarknet (data.gov.in)",
-          });
-        });
-
-        if (normalized.length > 0) {
-          const saved = setCachedValue(cacheKey, normalized, MARKET_CACHE_TTL_MS, "Agmarknet (data.gov.in)");
-          baseRecords = normalized;
-          sourceType = "live_agmarknet";
-          sourceLabel = "Government of India Open Data (Agmarknet Official API)";
-          fetchedAt = nowIso;
-          lastSuccessfulFetch = new Date(saved.cachedAt).toISOString();
-        } else {
-          warning = "No matching live records returned by data.gov.in; retaining verified historical records.";
-        }
-      } catch (error) {
-        logApiEvent("warn", "/api/market-prices", "Live Agmarknet fetch failed", {
-          error: toPublicError(error, "agmarknet_failed"),
-        });
-        const stale = getCachedValue<MandiRecord[]>(cacheKey, true);
-        if (stale.hit && stale.value) {
-          baseRecords = stale.value;
-          sourceType = "cached_agmarknet";
-          sourceLabel = "Government of India Open Data (Last Known Good Cache)";
-          fetchedAt = new Date(stale.cachedAt!).toISOString();
-          warning = "Live Agmarknet API unreachable; serving last-known-good cached market data.";
-        } else {
-          warning = "Live Agmarknet API temporarily unavailable; displaying verified historical dataset.";
-        }
-      }
+      warning =
+        liveResult.httpStatus === 403
+          ? "Agmarknet API authorization failed (HTTP 403); displaying verified historical APMC dataset."
+          : liveResult.diagnostic && liveResult.diagnostic.includes("0 matching records")
+            ? "No live Agmarknet records matched this query; displaying verified historical APMC dataset."
+            : "Live Agmarknet API temporarily unavailable; displaying verified historical dataset.";
     }
   } else {
     warning = "Live DATA_GOV_API_KEY is not configured; displaying verified historical APMC dataset.";
@@ -262,7 +161,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   });
 
   const historyCrop = commodity || filtered[0]?.commodity || "Onion";
-  const allCropHistory = dataset.rows
+  const combinedHistoryPool = [...historicalDataset.rows, ...liveRows];
+  const allCropHistory = combinedHistoryPool
     .filter((h) => cropsMatch(h.crop, historyCrop) && (!district || h.district.toLowerCase() === district.toLowerCase()))
     .sort((a, b) => a.price_date.localeCompare(b.price_date));
 
@@ -308,7 +208,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       meta: {
         source: freshness.source,
         sourceType,
-        isLiveApiConfigured: Boolean(dataGovKey),
+        isLiveApiConfigured: configured,
+        upstreamStatus,
+        upstreamDiagnostic,
         isStale: freshness.is_stale,
         latestDataDate: freshness.latest_data_date,
         lastSuccessfulFetch: freshness.last_successful_fetch,

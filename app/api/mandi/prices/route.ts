@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const crop = sp.get("crop") || "Onion";
 
-  const dataset = await fetchVerifiedMandiDataset();
+  const dataset = await fetchVerifiedMandiDataset({ crop });
   const matched = dataset.rows.filter((r) => cropsMatch(r.crop, crop));
 
   const latestByMandi = new Map<string, VerifiedMandiRow>();

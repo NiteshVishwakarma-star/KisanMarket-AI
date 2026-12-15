@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   const crop = sp.get("crop") || "Tomato";
   const district = sp.get("district") || "";
 
-  const dataset = await fetchVerifiedMandiDataset();
+  const dataset = await fetchVerifiedMandiDataset({ crop, district: district || undefined });
   const points = dataset.rows
     .filter(
       (r) =>
