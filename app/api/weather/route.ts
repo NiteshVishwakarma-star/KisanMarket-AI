@@ -5,6 +5,97 @@ import { getCachedValue, setCachedValue } from '@/lib/cache/serverCache';
 import { logApiEvent, sanitizePromptInput, sanitizeText, toPublicError } from '@/lib/security/sanitize';
 import { normalizeLanguage, SupportedLanguage } from '@/lib/security/schemas';
 
+class OpenWeatherUpstreamError extends Error {
+  status: number;
+  code: string;
+  allowStaleFallback: boolean;
+
+  constructor(message: string, status: number, code: string, allowStaleFallback = true) {
+    super(message);
+    this.name = 'OpenWeatherUpstreamError';
+    this.status = status;
+    this.code = code;
+    this.allowStaleFallback = allowStaleFallback;
+  }
+}
+
+function redactSecretParams(value: unknown): string {
+  const raw = value instanceof Error ? value.message : String(value ?? '');
+  return raw.replace(/appid=[^&\s]+/gi, 'appid=[REDACTED]');
+}
+
+function formatLocalDateKey(unixSec: number, tzOffsetSec: number): string {
+  return new Date((unixSec + tzOffsetSec) * 1000).toISOString().split('T')[0];
+}
+
+function formatLocalClock(unixSec: number, tzOffsetSec: number, locale: string): string {
+  return new Date((unixSec + tzOffsetSec) * 1000).toLocaleTimeString(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+  });
+}
+
+function classifyOpenWeatherHttpError(httpStatus: number, stage: string, city?: string): OpenWeatherUpstreamError {
+  if (httpStatus === 401) {
+    return new OpenWeatherUpstreamError(
+      'Live weather provider authentication failed (OpenWeather API key is invalid or not yet activated). Please verify OPENWEATHER_API_KEY.',
+      503,
+      'WEATHER_PROVIDER_AUTH_FAILED',
+      false
+    );
+  }
+  if (httpStatus === 429) {
+    return new OpenWeatherUpstreamError(
+      'Live weather provider rate limit reached. Please retry after a few minutes.',
+      429,
+      'WEATHER_PROVIDER_RATE_LIMITED',
+      false
+    );
+  }
+  if (httpStatus === 404) {
+    return new OpenWeatherUpstreamError(
+      city ? `Location "${city}" not found.` : 'Weather data not found for the requested location.',
+      404,
+      'WEATHER_LOCATION_NOT_FOUND',
+      false
+    );
+  }
+  return new OpenWeatherUpstreamError(
+    `Live weather provider ${stage} request failed (HTTP ${httpStatus}). Please try again later.`,
+    502,
+    'WEATHER_PROVIDER_UNAVAILABLE',
+    true
+  );
+}
+
+function normalizeUpstreamException(error: unknown): OpenWeatherUpstreamError {
+  if (error instanceof OpenWeatherUpstreamError) {
+    return error;
+  }
+  const msg = redactSecretParams(error).toLowerCase();
+  const isAbortOrTimeout =
+    (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) ||
+    msg.includes('timed out') ||
+    msg.includes('timeout') ||
+    msg.includes('aborted');
+  if (isAbortOrTimeout) {
+    return new OpenWeatherUpstreamError(
+      'Live weather provider request timed out. Please try again shortly.',
+      504,
+      'WEATHER_PROVIDER_TIMEOUT',
+      true
+    );
+  }
+  return new OpenWeatherUpstreamError(
+    'Unable to reach the live weather provider due to a network or upstream error. Please try again later.',
+    502,
+    'WEATHER_PROVIDER_NETWORK_ERROR',
+    true
+  );
+}
+
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
 export interface WeatherForecastDay {
@@ -235,19 +326,27 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const lonParam = searchParams.get('lon');
   const includeAdvice = searchParams.get('advice') !== 'false';
 
-  let lat = latParam !== null ? Number(latParam) : NaN;
-  let lon = lonParam !== null ? Number(lonParam) : NaN;
+  const lat = latParam !== null && latParam.trim() !== '' ? Number(latParam) : NaN;
+  const lon = lonParam !== null && lonParam.trim() !== '' ? Number(lonParam) : NaN;
 
-  const hasCoords = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+  const hasCoords =
+    Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
   if (!hasCoords && !city) {
     return NextResponse.json(
-      { error: 'Provide valid city/location name or latitude/longitude coordinates.' },
+      {
+        success: false,
+        error: 'Provide a valid city/location name or latitude/longitude coordinates.',
+        code: 'WEATHER_INVALID_QUERY',
+      },
       { status: 400 }
     );
   }
 
+  let resolvedLat = lat;
+  let resolvedLon = lon;
+
   const cacheKey = hasCoords
-    ? `weather:${lat.toFixed(2)}:${lon.toFixed(2)}:${lang}:${includeAdvice}`
+    ? `weather:${resolvedLat.toFixed(2)}:${resolvedLon.toFixed(2)}:${lang}:${includeAdvice}`
     : `weather:city:${city.toLowerCase()}:${lang}:${includeAdvice}`;
 
   const freshCache = getCachedValue<WeatherPayload>(cacheKey, false);
@@ -290,43 +389,56 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         { signal: AbortSignal.timeout(10000) }
       );
       if (!geoRes.ok) {
-        throw new Error(`Geocoding error (${geoRes.status})`);
+        throw classifyOpenWeatherHttpError(geoRes.status, 'geocoding', city);
       }
       const geoList = (await geoRes.json()) as Array<{ name: string; country: string; state?: string; lat: number; lon: number }>;
       if (!Array.isArray(geoList) || geoList.length === 0) {
-        return NextResponse.json({ error: `Location "${city}" not found.` }, { status: 404 });
+        throw classifyOpenWeatherHttpError(404, 'geocoding', city);
       }
-      lat = geoList[0].lat;
-      lon = geoList[0].lon;
+      resolvedLat = geoList[0].lat;
+      resolvedLon = geoList[0].lon;
       resolvedName = [geoList[0].name, geoList[0].state, geoList[0].country].filter(Boolean).join(', ');
     }
 
     const owLang = lang === 'hi' ? 'hi' : 'en';
     const [currentRes, forecastRes] = await Promise.all([
       fetch(
-        `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${openWeatherKey}&units=metric&lang=${owLang}`,
+        `https://api.openweathermap.org/data/2.5/weather?lat=${resolvedLat}&lon=${resolvedLon}&appid=${openWeatherKey}&units=metric&lang=${owLang}`,
         { signal: AbortSignal.timeout(10000) }
       ),
       fetch(
-        `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${openWeatherKey}&units=metric&lang=${owLang}`,
+        `https://api.openweathermap.org/data/2.5/forecast?lat=${resolvedLat}&lon=${resolvedLon}&appid=${openWeatherKey}&units=metric&lang=${owLang}`,
         { signal: AbortSignal.timeout(10000) }
       ),
     ]);
 
-    if (!currentRes.ok || !forecastRes.ok) {
-      throw new Error(`OpenWeather upstream error (${currentRes.status}/${forecastRes.status})`);
+    if (!currentRes.ok) {
+      throw classifyOpenWeatherHttpError(currentRes.status, 'current weather', city);
+    }
+    if (!forecastRes.ok) {
+      throw classifyOpenWeatherHttpError(forecastRes.status, 'forecast', city);
     }
 
     const currentJson = await currentRes.json();
     const forecastJson = await forecastRes.json();
 
+    if (!currentJson?.main || !Number.isFinite(Number(currentJson.main.temp))) {
+      throw new OpenWeatherUpstreamError(
+        'Live weather provider returned an incomplete response. Please try again later.',
+        502,
+        'WEATHER_INVALID_UPSTREAM_PAYLOAD',
+        true
+      );
+    }
+
+    const tzOffsetSec = Number(currentJson.timezone ?? forecastJson.city?.timezone ?? 19800);
     const byDate = new Map<
       string,
       { temps: number[]; conditions: string[]; humidity: number[]; wind: number[]; rain: number[] }
     >();
 
     for (const item of forecastJson.list || []) {
-      const dateStr = new Date(item.dt * 1000).toISOString().split('T')[0];
+      const dateStr = formatLocalDateKey(Number(item.dt ?? 0), tzOffsetSec);
       if (!byDate.has(dateStr)) {
         byDate.set(dateStr, { temps: [], conditions: [], humidity: [], wind: [], rain: [] });
       }
@@ -338,6 +450,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       entry.rain.push(Number(item.pop ?? 0) * 100);
     }
 
+    const locale = lang === 'hi' ? 'hi-IN' : lang === 'mr' ? 'mr-IN' : 'en-IN';
     const forecastDays: WeatherForecastDay[] = Array.from(byDate.entries())
       .slice(0, 5)
       .map(([dateStr, agg]) => {
@@ -348,10 +461,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
         return {
           date: dateStr,
-          dayName: new Date(`${dateStr}T00:00:00Z`).toLocaleDateString(
-            lang === 'hi' ? 'hi-IN' : lang === 'mr' ? 'mr-IN' : 'en-IN',
-            { weekday: 'short', month: 'short', day: 'numeric' }
-          ),
+          dayName: new Date(`${dateStr}T00:00:00Z`).toLocaleDateString(locale, {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
+            timeZone: 'UTC',
+          }),
           condition: topCondition,
           high: Math.round(Math.max(...agg.temps)),
           low: Math.round(Math.min(...agg.temps)),
@@ -363,17 +478,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const firstRainProb = forecastDays[0]?.rainProbability ?? 0;
     const maxForecastRainProb = Math.max(firstRainProb, ...forecastDays.slice(0, 2).map((d) => d.rainProbability));
-    const currentTemp = Math.round(Number(currentJson.main?.temp ?? 0));
+    const currentTemp = Math.round(Number(currentJson.main.temp));
     const currentHumidity = Number(currentJson.main?.humidity ?? 0);
     const currentWindKmh = Math.round(Number(currentJson.wind?.speed ?? 0) * 3.6);
 
-    const locale = lang === 'hi' ? 'hi-IN' : lang === 'mr' ? 'mr-IN' : 'en-IN';
     const basePayload: Omit<WeatherPayload, 'agriculturalGuidance' | 'guidanceSource'> = {
       locationName:
         resolvedName ||
         [currentJson.name, currentJson.sys?.country].filter(Boolean).join(', ') ||
-        `${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E`,
-      coordinates: { lat, lon },
+        `${resolvedLat.toFixed(2)}°N, ${resolvedLon.toFixed(2)}°E`,
+      coordinates: { lat: resolvedLat, lon: resolvedLon },
       current: {
         temperature: currentTemp,
         feelsLike: Math.round(Number(currentJson.main?.feels_like ?? currentTemp)),
@@ -385,18 +499,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         visibilityKm: Number(((Number(currentJson.visibility ?? 0)) / 1000).toFixed(1)),
         rainProbability: firstRainProb,
         sunrise: currentJson.sys?.sunrise
-          ? new Date(currentJson.sys.sunrise * 1000).toLocaleTimeString(locale, {
-              hour: '2-digit',
-              minute: '2-digit',
-              hour12: false,
-            })
+          ? formatLocalClock(Number(currentJson.sys.sunrise), tzOffsetSec, locale)
           : '—',
         sunset: currentJson.sys?.sunset
-          ? new Date(currentJson.sys.sunset * 1000).toLocaleTimeString(locale, {
-              hour: '2-digit',
-              minute: '2-digit',
-              hour12: false,
-            })
+          ? formatLocalClock(Number(currentJson.sys.sunset), tzOffsetSec, locale)
           : '—',
       },
       forecast: forecastDays,
@@ -433,37 +539,42 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       { status: 200 }
     );
   } catch (error) {
+    const normalized = normalizeUpstreamException(error);
     logApiEvent('error', '/api/weather', 'Weather fetch error', {
-      error: toPublicError(error, 'weather_upstream_error'),
+      code: normalized.code,
+      status: normalized.status,
+      error: redactSecretParams(toPublicError(normalized, normalized.code)),
     });
 
-    const staleCache = getCachedValue<WeatherPayload>(cacheKey, true);
-    if (staleCache.hit && staleCache.value) {
-      return NextResponse.json(
-        {
-          success: true,
-          data: toLegacyWeatherData(staleCache.value),
-          weather: staleCache.value,
-          meta: {
-            cached: true,
-            isStale: true,
-            cachedAt: new Date(staleCache.cachedAt!).toISOString(),
-            expiresAt: new Date(staleCache.expiresAt!).toISOString(),
-            source: staleCache.source,
-            warning: 'Live weather request failed. Showing last cached data which may be outdated.',
+    if (normalized.allowStaleFallback) {
+      const staleCache = getCachedValue<WeatherPayload>(cacheKey, true);
+      if (staleCache.hit && staleCache.value) {
+        return NextResponse.json(
+          {
+            success: true,
+            data: toLegacyWeatherData(staleCache.value),
+            weather: staleCache.value,
+            meta: {
+              cached: true,
+              isStale: true,
+              cachedAt: new Date(staleCache.cachedAt!).toISOString(),
+              expiresAt: new Date(staleCache.expiresAt!).toISOString(),
+              source: staleCache.source,
+              warning: 'Live weather request failed. Showing last cached data which may be outdated.',
+            },
           },
-        },
-        { status: 200 }
-      );
+          { status: 200 }
+        );
+      }
     }
 
     return NextResponse.json(
       {
         success: false,
-        error: 'Unable to fetch weather data right now. Please try again later.',
-        code: 'WEATHER_UNAVAILABLE',
+        error: normalized.message,
+        code: normalized.code,
       },
-      { status: 502 }
+      { status: normalized.status }
     );
   }
 }

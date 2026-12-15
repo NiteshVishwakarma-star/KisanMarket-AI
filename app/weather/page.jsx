@@ -80,7 +80,7 @@ export default function WeatherPage() {
   const [cityInput, setCityInput] = useState('Pune');
   const [weather, setWeather] = useState(null);
   const [meta, setMeta] = useState({
-    source: 'OpenWeatherMap API (Server Proxy)',
+    source: 'OpenWeatherMap API',
     isStale: false,
     cachedAt: null,
     warning: '',
@@ -104,10 +104,18 @@ export default function WeatherPage() {
       }
 
       try {
-        const res = await fetch(`/api/weather?${params.toString()}`);
-        const json = await res.json();
+        const res = await fetch(`/api/weather?${params.toString()}`, { cache: 'no-store' });
+        const rawText = await res.text();
+        let json = null;
+        try {
+          json = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          json = null;
+        }
         if (!res.ok || !json?.weather) {
-          throw new Error(json?.error || 'Live weather is unavailable right now.');
+          const err = new Error(json?.error || `Live weather is unavailable right now (HTTP ${res.status}).`);
+          err.code = json?.code || 'WEATHER_UNAVAILABLE';
+          throw err;
         }
 
         setWeather(json.weather);
@@ -119,8 +127,24 @@ export default function WeatherPage() {
         });
         await saveData(WEATHER_CACHE_KEY, json.weather, 6 * 60 * 60 * 1000).catch(() => {});
       } catch (err) {
-        const cached = await getData(WEATHER_CACHE_KEY).catch(() => null);
-        if (cached) {
+        const nonCacheableCodes = new Set([
+          'WEATHER_PROVIDER_UNCONFIGURED',
+          'WEATHER_PROVIDER_AUTH_FAILED',
+          'WEATHER_PROVIDER_RATE_LIMITED',
+          'WEATHER_LOCATION_NOT_FOUND',
+          'WEATHER_INVALID_QUERY',
+        ]);
+        const cached = !nonCacheableCodes.has(err?.code)
+          ? await getData(WEATHER_CACHE_KEY).catch(() => null)
+          : null;
+        const matchesRequestedCity =
+          cached &&
+          (!city ||
+            String(cached.locationName || '')
+              .toLowerCase()
+              .includes(String(city).trim().toLowerCase()));
+
+        if (cached && matchesRequestedCity) {
           setWeather(cached);
           setOfflineFallback(true);
           setMeta({
@@ -130,6 +154,13 @@ export default function WeatherPage() {
             warning: err?.message || 'Showing last saved weather report because live service is unreachable.',
           });
         } else {
+          setWeather(null);
+          setMeta({
+            source: 'OpenWeatherMap API',
+            isStale: false,
+            cachedAt: null,
+            warning: '',
+          });
           setError(err?.message || 'Unable to load weather report.');
         }
       } finally {
@@ -228,6 +259,11 @@ export default function WeatherPage() {
         <SourceFreshnessPanel
           source={meta.source}
           lastUpdated={meta.cachedAt}
+          latestDataDate={
+            weather?.updatedAt
+              ? new Date(weather.updatedAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })
+              : null
+          }
           availability={error ? 'unavailable' : offlineFallback ? 'offline' : meta.isStale ? 'cached' : 'live'}
           isStale={meta.isStale || offlineFallback}
           staleMessage={meta.warning}
