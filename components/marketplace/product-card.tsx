@@ -54,7 +54,7 @@ export function ProductCard({ product, currentUserId, onEditClick }: ProductCard
             )}
           </div>
           {product.quality_grade && (
-            <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-white/95 text-[#1C241E] text-xs font-bold border border-[#DFD9C8] shadow-2xs">
+            <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-card/95 text-foreground text-xs font-bold border border-border shadow-2xs backdrop-blur-xs">
               {product.quality_grade}
             </span>
           )}

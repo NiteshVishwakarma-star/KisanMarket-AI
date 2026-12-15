@@ -81,7 +81,7 @@ export function SiteHeader() {
   return (
     <>
       <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="max-w-[1380px] mx-auto px-3 sm:px-6 h-18 flex items-center justify-between gap-2 sm:gap-3">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-2 sm:gap-2.5 shrink-0 group focus:outline-none">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#14452F] flex items-center justify-center text-[#FACC15] shadow-xs transition-transform duration-200 group-hover:scale-105">
@@ -103,7 +103,7 @@ export function SiteHeader() {
           </Link>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-0.5 min-w-0" aria-label="Primary Navigation">
+          <nav className="hidden xl:flex items-center gap-0.5 flex-1 justify-center min-w-0" aria-label="Primary Navigation">
             {NAV_LINKS.map((item) => {
               const active =
                 item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -111,7 +111,7 @@ export function SiteHeader() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold whitespace-nowrap transition-colors ${
+                  className={`px-2 2xl:px-3 py-2 rounded-xl text-xs 2xl:text-sm font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? "bg-[#14452F] text-white dark:bg-emerald-600 dark:text-white"
                       : "text-foreground hover:bg-muted hover:text-[#14452F] dark:hover:text-emerald-300"
@@ -122,11 +122,11 @@ export function SiteHeader() {
               );
             })}
 
-            <div className="relative" ref={toolsRef}>
+            <div className="relative shrink-0" ref={toolsRef}>
               <button
                 type="button"
                 onClick={() => setToolsOpen((v) => !v)}
-                className="inline-flex items-center gap-1 px-2.5 xl:px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold text-foreground hover:bg-muted hover:text-[#14452F] dark:hover:text-emerald-300 whitespace-nowrap transition-colors"
+                className="inline-flex items-center gap-1 px-2 2xl:px-3 py-2 rounded-xl text-xs 2xl:text-sm font-semibold text-foreground hover:bg-muted hover:text-[#14452F] dark:hover:text-emerald-300 whitespace-nowrap transition-colors"
                 aria-expanded={toolsOpen}
               >
                 <span>{t("nav.moreTools")}</span>
@@ -260,7 +260,7 @@ export function SiteHeader() {
               type="button"
               data-testid="mobile-menu-trigger"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2.5 rounded-xl bg-card border border-border text-foreground hover:bg-muted"
+              className="xl:hidden p-2.5 rounded-xl bg-card border border-border text-foreground hover:bg-muted"
               aria-label={t("nav.openMenu")}
             >
               <Menu className="w-5 h-5" />
@@ -271,7 +271,7 @@ export function SiteHeader() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 xl:hidden flex">
           <div
             className="fixed inset-0 bg-black/55 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
