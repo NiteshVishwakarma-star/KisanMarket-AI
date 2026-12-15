@@ -12,17 +12,20 @@ import { DealBookingModal } from "@/components/common/deal-booking-modal";
 import { MOCK_CHAT_MESSAGES, ChatMessage } from "@/lib/mock-data";
 import { aiAssistantService } from "@/lib/services/ai-assistant-service";
 import { useAuth } from "@/lib/auth-context";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Bot, Send, Globe, Sparkles, Lock, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 function AIAssistantContent() {
   const { user } = useAuth();
+  const { language, changeLanguage, t } = useLanguage();
   const searchParams = useSearchParams();
   const initialPrompt = searchParams.get("prompt") || "";
 
   const [messages, setMessages] = useState<ChatMessage[]>(MOCK_CHAT_MESSAGES);
   const [inputQuery, setInputQuery] = useState(initialPrompt);
-  const [activeLang, setActiveLang] = useState<"HI" | "EN" | "MR">("HI");
+  const activeLang: "HI" | "EN" | "MR" =
+    language === "mr" ? "MR" : language === "en" ? "EN" : "HI";
   const [isTyping, setIsTyping] = useState(false);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [selectedDeal, setSelectedDeal] = useState<any>(null);
@@ -125,14 +128,14 @@ function AIAssistantContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F5EE] text-[#1C241E]">
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
       <SiteHeader />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-5">
         <PageHeader
-          title="KisanMarket AI Assistant"
-          subtitle="Ask about mandi prices, transport vs selling timing, or buyer matches in Hindi, Marathi, or English."
-          badgeText="Multilingual Farming Intelligence"
+          title={t("assistant.title")}
+          subtitle={t("assistant.subtitle")}
+          badgeText={t("assistant.badge")}
           icon={<Bot className="w-4 h-4 text-[#FACC15]" />}
           actionButton={
             <div className="flex items-center gap-2">
@@ -144,7 +147,7 @@ function AIAssistantContent() {
                 className="h-9 px-3 text-xs text-white hover:bg-[#0E3423] border-[#215B3F] bg-[#0E3423]/70 rounded-xl gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear</span>
+                <span>{t("assistant.clearChat")}</span>
               </Button>
 
               <div className="flex items-center gap-1 bg-[#0E3423] p-1 rounded-xl border border-[#215B3F]">
@@ -153,7 +156,7 @@ function AIAssistantContent() {
                   <button
                     key={lang}
                     type="button"
-                    onClick={() => setActiveLang(lang)}
+                    onClick={() => changeLanguage(lang.toLowerCase())}
                     className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
                       activeLang === lang
                         ? "bg-[#EAB308] text-[#1C241E]"
@@ -168,7 +171,7 @@ function AIAssistantContent() {
           }
         />
 
-        <div className="flex-1 min-h-[380px] max-h-[520px] overflow-y-auto p-5 bg-white rounded-3xl border border-[#DFD9C8] space-y-4 shadow-2xs">
+        <div className="flex-1 min-h-[380px] max-h-[520px] overflow-y-auto p-5 bg-card rounded-3xl border border-border space-y-4 shadow-2xs">
           {messages.length === 0 ? (
             <div className="h-full min-h-[280px] flex flex-col items-center justify-center text-center p-6 space-y-2">
               <Bot className="w-10 h-10 text-[#14452F] opacity-70" />
@@ -205,9 +208,9 @@ function AIAssistantContent() {
 
           {isTyping && (
             <div className="max-w-xs mr-auto pl-11">
-              <div className="p-3 bg-[#EFECE2] rounded-2xl text-xs text-[#14452F] font-semibold flex items-center gap-2">
-                <Sparkles className="w-3.5 h-3.5 text-[#2E7D32] animate-spin" />
-                <span>Analyzing APMC market data...</span>
+              <div className="p-3 bg-muted rounded-2xl text-xs text-[#14452F] dark:text-emerald-300 font-semibold flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-primary animate-spin" />
+                <span>{t("assistant.thinking")}</span>
               </div>
             </div>
           )}
@@ -220,7 +223,7 @@ function AIAssistantContent() {
             e.preventDefault();
             handleSendMessage();
           }}
-          className="flex items-center gap-2.5 bg-white p-2.5 rounded-2xl border border-[#DFD9C8] shadow-xs"
+          className="flex items-center gap-2.5 bg-card p-2.5 rounded-2xl border border-border shadow-xs"
         >
           <VoiceButton onTranscript={(text) => handleSendMessage(text)} />
 
@@ -228,19 +231,15 @@ function AIAssistantContent() {
             type="text"
             value={inputQuery}
             onChange={(e) => setInputQuery(e.target.value)}
-            placeholder={
-              activeLang === "HI"
-                ? "अपना सवाल लिखें... (जैसे: कहाँ बेचना फायदेमंद रहेगा?)"
-                : "Type your farming or mandi price question..."
-            }
-            className="flex-1 bg-transparent text-sm text-[#1C241E] placeholder:text-[#6B766E] focus:outline-none px-2"
+            placeholder={t("assistant.inputPlaceholder")}
+            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none px-2"
           />
 
           <Button
             type="submit"
-            className="km-btn-press bg-[#14452F] hover:bg-[#0E3423] text-white font-semibold text-sm h-11 px-5 rounded-xl gap-1.5 shrink-0"
+            className="km-btn-press bg-[#14452F] hover:bg-[#0E3423] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-semibold text-sm h-11 px-5 rounded-xl gap-1.5 shrink-0"
           >
-            <span>Send</span>
+            <span>{t("assistant.sendBtn")}</span>
             <Send className="w-4 h-4" />
           </Button>
         </form>
@@ -259,7 +258,7 @@ function AIAssistantContent() {
 
 export default function AIAssistantPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#F7F5EE]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
       <AIAssistantContent />
     </Suspense>
   );

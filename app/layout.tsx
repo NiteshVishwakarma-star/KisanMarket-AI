@@ -14,16 +14,21 @@ export const metadata: Metadata = {
     "Connect directly with verified buyers, compare real APMC mandi prices, list farm produce, and get multilingual AI farming guidance across India.",
 };
 
+const EARLY_PREFS_SCRIPT = `(function(){try{var t=localStorage.getItem('kisanmarket-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.remove('light','dark');r.classList.add(d?'dark':'light');r.style.colorScheme=d?'dark':'light';var l=localStorage.getItem('kisanai-language');if(l==='en'||l==='hi'||l==='mr'){r.lang=l;}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col bg-[#F7F5EE] font-sans text-[#1C241E]">
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: EARLY_PREFS_SCRIPT }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-background font-sans text-foreground transition-colors duration-200">
         <AuthProvider>
-          <ThemeProvider defaultTheme="light" storageKey="kisanmarket-theme">
+          <ThemeProvider defaultTheme="system" storageKey="kisanmarket-theme">
             <LanguageProvider>
               <OfflineBanner />
               <ErrorBoundary>{children}</ErrorBoundary>

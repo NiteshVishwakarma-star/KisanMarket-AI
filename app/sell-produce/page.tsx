@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { sellService } from "@/lib/services/sell-service";
 import { DuplicateListingError } from "@/lib/services/marketplace-service";
 import { useAuth } from "@/lib/auth-context";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { MarketplaceProduct } from "@/lib/types/marketplace";
 import {
   HeartHandshake,
@@ -24,6 +25,7 @@ import {
 
 export default function SellProducePage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [createdProduct, setCreatedProduct] = useState<MarketplaceProduct | null>(null);
   const [updatedMessage, setUpdatedMessage] = useState("");
@@ -81,7 +83,7 @@ export default function SellProducePage() {
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#F7F5EE]">
+    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
       <Sidebar className="hidden lg:flex" />
       <MobileNav isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
 
@@ -92,9 +94,9 @@ export default function SellProducePage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex-1">
               <PageHeader
-                title="Sell Your Produce"
-                subtitle="List your harvested lot directly in the KisanMarket Marketplace so verified buyers across districts can send inquiries."
-                badgeText="Direct Farm Listing"
+                title={t("sellProduce.title")}
+                subtitle={t("sellProduce.subtitle")}
+                badgeText={t("sellProduce.badge")}
                 icon={<HeartHandshake className="w-4 h-4 text-[#FACC15]" />}
               />
             </div>

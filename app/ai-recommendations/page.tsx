@@ -16,6 +16,7 @@ import { predictionService } from "@/lib/services/prediction-service";
 import { mandiService } from "@/lib/services/mandi-service";
 import { SellRecommendation, HistoricalPrice, PricePrediction } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
 import {
   Sparkles,
@@ -31,6 +32,7 @@ import {
 import Link from "next/link";
 
 export default function AIRecommendationsPage() {
+  const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(true);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
@@ -79,7 +81,7 @@ export default function AIRecommendationsPage() {
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#F7F5EE]">
+    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
       <Sidebar className="hidden lg:flex" />
       <MobileNav isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
 
@@ -88,22 +90,22 @@ export default function AIRecommendationsPage() {
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 space-y-6">
           <PageHeader
-            title="AI Market Recommendation & Forecast Advisory"
-            subtitle="Freshness-gated sell/hold guidance combining verified APMC rates, logistics estimates, and validated ML forecast horizons."
-            badgeText="Decision Support"
+            title={t("recommendations.title")}
+            subtitle={t("recommendations.subtitle")}
+            badgeText={t("recommendations.badge")}
           />
 
-          <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-2xl overflow-hidden">
-            <CardHeader className="p-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800">
-              <CardTitle className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center justify-between">
-                <span>Farmer Lot &amp; Horizon Parameters</span>
-                <span className="text-xs font-normal text-slate-500">Server-Verified Calculation</span>
+          <Card className="bg-card border border-border shadow-sm rounded-2xl overflow-hidden">
+            <CardHeader className="p-4 bg-muted/50 border-b border-border">
+              <CardTitle className="text-sm font-bold text-foreground flex items-center justify-between">
+                <span>{t("recommendations.paramsTitle")}</span>
+                <span className="text-xs font-normal text-muted-foreground">{t("recommendations.serverVerified")}</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="p-5 space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                  <span className="text-slate-400 block font-medium">Crop Commodity</span>
+                <div className="p-3 rounded-xl bg-background border border-border">
+                  <span className="text-muted-foreground block font-medium">{t("recommendations.cropCommodity")}</span>
                   <select
                     value={crop}
                     onChange={(e) => setCrop(e.target.value)}

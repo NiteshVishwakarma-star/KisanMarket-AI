@@ -10,9 +10,11 @@ import { DealBookingModal } from "@/components/common/deal-booking-modal";
 import { buyerService } from "@/lib/services/buyer-service";
 import { Buyer } from "@/lib/types";
 import { MOCK_BUYERS } from "@/lib/mock-data";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Search, ShieldCheck, Sparkles, Building2 } from "lucide-react";
 
 export default function BuyersDealsPage() {
+  const { t } = useLanguage();
   const [selectedCrop] = useState("Red Onion");
   const [searchTerm, setSearchTerm] = useState("");
   const [verifiedOnly, setVerifiedOnly] = useState(true);
@@ -68,27 +70,27 @@ export default function BuyersDealsPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F5EE] text-[#1C241E]">
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
       <SiteHeader />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <PageHeader
-          title="Buyers & Deals Marketplace"
-          subtitle="Find verified institutional buyers, FPO aggregators, and procurement partners matched for your harvest."
-          badgeText="Verified Procurement Bids"
+          title={t("buyersDeals.title")}
+          subtitle={t("buyersDeals.subtitle")}
+          badgeText={t("buyersDeals.badge")}
           icon={<Building2 className="w-4 h-4 text-[#FACC15]" />}
         />
 
         {/* Filter & Sort Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-white p-4 rounded-2xl border border-[#DFD9C8]">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-card p-4 rounded-2xl border border-border">
           <div className="relative sm:col-span-2">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4A564D]" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search buyer name, company, or district..."
+              placeholder={t("buyersDeals.searchPlaceholder")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-11 pl-10 pr-3 bg-[#FAF8F3] border border-[#DFD9C8] rounded-xl text-sm text-[#1C241E] focus:outline-none focus:bg-white focus:border-[#14452F]"
+              className="w-full h-11 pl-10 pr-3 bg-background border border-border rounded-xl text-sm text-foreground focus:outline-none focus:border-primary"
             />
           </div>
 
@@ -96,7 +98,7 @@ export default function BuyersDealsPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as "rate" | "recommended" | "rating")}
-              className="w-full h-11 px-3 bg-[#FAF8F3] border border-[#DFD9C8] rounded-xl text-sm font-semibold text-[#1C241E] focus:outline-none focus:border-[#14452F] cursor-pointer"
+              className="w-full h-11 px-3 bg-background border border-border rounded-xl text-sm font-semibold text-foreground focus:outline-none focus:border-primary cursor-pointer"
             >
               <option value="recommended">Sort: Recommended First</option>
               <option value="rate">Sort: Highest Rate (₹/kg)</option>

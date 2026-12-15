@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { TrendingUp, AlertCircle } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export interface HistoryPoint {
   date: string;
@@ -27,6 +28,7 @@ export default function MandiPriceHistoryChart({
   onDaysChange,
   missingDataNote,
 }: MandiPriceHistoryChartProps) {
+  const { t } = useLanguage();
   const minVal = points.length > 0 ? Math.min(...points.map((p) => p.minPrice)) : 0;
   const maxVal = points.length > 0 ? Math.max(...points.map((p) => p.maxPrice)) : 100;
   const range = Math.max(1, maxVal - minVal);
@@ -56,7 +58,7 @@ export default function MandiPriceHistoryChart({
           <TrendingUp className="h-5 w-5 text-emerald-600" />
           <div>
             <h3 className="text-base sm:text-lg font-bold text-foreground">
-              Historical Price Trend — {commodity}
+              {t('marketPrices.historyTitle')} — {commodity}
             </h3>
             <p className="text-xs text-muted-foreground">
               Observed APMC modal price snapshots (never interpolated or fabricated)

@@ -21,6 +21,7 @@ import { MarketplaceFilterPanel } from "@/components/marketplace/marketplace-fil
 import { EditListingModal } from "@/components/marketplace/edit-listing-modal";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   buildMarketplaceQueryString,
   marketplaceService,
@@ -69,6 +70,7 @@ function MarketplaceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const { t } = useLanguage();
 
   const [appliedFilters, setAppliedFilters] = useState<MarketplaceFilters>(() =>
     parseFiltersFromSearchParams(searchParams)
@@ -305,30 +307,30 @@ function MarketplaceContent() {
   const currentPage = appliedFilters.page || 1;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F5EE] text-[#1C241E]">
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
       <SiteHeader />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
         {/* Top Marketplace Title & Search Bar */}
-        <div className="bg-white border border-[#DFD9C8] rounded-3xl p-6 sm:p-8 space-y-5 shadow-2xs">
+        <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 space-y-5 shadow-2xs">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <h1 className="font-heading text-2xl sm:text-4xl font-extrabold text-[#14452F]">
-                Agricultural Marketplace
+              <h1 className="font-heading text-2xl sm:text-4xl font-extrabold text-[#14452F] dark:text-emerald-300">
+                {t("marketplace.title")}
               </h1>
-              <p className="text-sm sm:text-base text-[#4A564D] mt-1">
-                Filter live farm produce by crop category, district, asking price, quantity, and quality grade.
+              <p className="text-sm sm:text-base text-muted-foreground mt-1">
+                {t("marketplace.subtitle")}
               </p>
             </div>
-            <div className="text-sm font-bold text-[#14452F] bg-[#EFECE2] px-4 py-2 rounded-xl border border-[#DFD9C8] tabular-nums self-start md:self-auto">
-              {loading ? "Updating..." : `${total} ${total === 1 ? "Product" : "Products"} Found`}
+            <div className="text-sm font-bold text-[#14452F] dark:text-emerald-300 bg-muted px-4 py-2 rounded-xl border border-border tabular-nums self-start md:self-auto">
+              {loading ? t("marketplace.loading") : t("marketplace.showingResults", { count: products.length, total })}
             </div>
           </div>
 
           {/* Search + Mobile Filter Trigger + Sort */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
             <div className="md:col-span-6 relative" ref={searchBoxRef}>
-              <Search className="w-5 h-5 text-[#4A564D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-5 h-5 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchInput}
@@ -337,9 +339,9 @@ function MarketplaceContent() {
                   setSearchInput(e.target.value);
                   setShowSuggestions(true);
                 }}
-                placeholder="Search by crop name, variety, district, or village..."
-                aria-label="Search marketplace products"
-                className="w-full h-12 pl-11 pr-10 rounded-xl bg-[#FAF8F3] border border-[#DFD9C8] text-sm sm:text-base text-[#1C241E] placeholder:text-[#6B766E] focus:outline-none focus:bg-white focus:border-[#14452F]"
+                placeholder={t("marketplace.searchPlaceholder")}
+                aria-label={t("marketplace.searchPlaceholder")}
+                className="w-full h-12 pl-11 pr-10 rounded-xl bg-background border border-border text-sm sm:text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
               />
               {searchInput && (
                 <button
@@ -392,13 +394,13 @@ function MarketplaceContent() {
                     page: 1,
                   })
                 }
-                className="w-full bg-transparent text-sm font-semibold text-[#1C241E] focus:outline-none cursor-pointer"
+                className="w-full bg-transparent text-sm font-semibold text-foreground focus:outline-none cursor-pointer"
               >
-                <option value="newest">Newest First</option>
+                <option value="newest">{t("marketplace.sortNewest")}</option>
                 <option value="oldest">Oldest First</option>
-                <option value="price_asc">Price: Low to High</option>
-                <option value="price_desc">Price: High to Low</option>
-                <option value="name_asc">Product Name: A–Z</option>
+                <option value="price_asc">{t("marketplace.sortPriceLow")}</option>
+                <option value="price_desc">{t("marketplace.sortPriceHigh")}</option>
+                <option value="name_asc">A–Z</option>
               </select>
             </div>
 
@@ -410,10 +412,10 @@ function MarketplaceContent() {
                   setDraftFilters(appliedFilters);
                   setMobileDrawerOpen(true);
                 }}
-                className="km-btn-press w-full h-12 rounded-xl bg-[#14452F] hover:bg-[#0E3423] text-white font-semibold text-sm gap-2"
+                className="km-btn-press w-full h-12 rounded-xl bg-[#14452F] hover:bg-[#0E3423] dark:bg-emerald-600 text-white font-semibold text-sm gap-2"
               >
                 <SlidersHorizontal className="w-4 h-4" />
-                <span>Filters{activeChips.length > 0 ? ` (${activeChips.length})` : ""}</span>
+                <span>{t("marketplace.filters")}{activeChips.length > 0 ? ` (${activeChips.length})` : ""}</span>
               </Button>
             </div>
           </div>
@@ -519,24 +521,24 @@ function MarketplaceContent() {
                 ))}
               </div>
             ) : products.length === 0 ? (
-              <div className="bg-white border border-[#DFD9C8] rounded-3xl p-10 text-center space-y-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#EFECE2] text-[#14452F] flex items-center justify-center mx-auto">
+              <div className="bg-card border border-border rounded-3xl p-10 text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-muted text-primary flex items-center justify-center mx-auto">
                   <Sprout className="w-7 h-7" />
                 </div>
                 <div className="space-y-1.5 max-w-md mx-auto">
-                  <h2 className="font-heading font-bold text-xl text-[#1C241E]">
-                    No Matching Products Found
+                  <h2 className="font-heading font-bold text-xl text-foreground">
+                    {t("marketplace.emptyTitle")}
                   </h2>
-                  <p className="text-sm text-[#4A564D]">
-                    No active farm listings match your current search or filter combination. Try widening your price range or clearing filters.
+                  <p className="text-sm text-muted-foreground">
+                    {t("marketplace.emptySubtitle")}
                   </p>
                 </div>
                 <Button
                   type="button"
                   onClick={handleClearAll}
-                  className="km-btn-press h-11 px-6 rounded-xl bg-[#14452F] hover:bg-[#0E3423] text-white font-semibold text-sm"
+                  className="km-btn-press h-11 px-6 rounded-xl bg-[#14452F] hover:bg-[#0E3423] dark:bg-emerald-600 text-white font-semibold text-sm"
                 >
-                  Clear All Filters
+                  {t("marketplace.resetFilters")}
                 </Button>
               </div>
             ) : (

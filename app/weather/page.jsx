@@ -22,60 +22,9 @@ const WEATHER_CACHE_KEY = 'kisanai_weather_last_report';
 
 const POPULAR_CITIES = ['Pune', 'Nashik', 'Nagpur', 'Indore', 'Ludhiana', 'Patna'];
 
-const COPY = {
-  en: {
-    title: 'Weather Intelligence & Farm Advisory',
-    subtitle: 'Local weather conditions, rainfall risk, wind alerts, and cautious agricultural planning guidance.',
-    searchPlaceholder: 'Search city or district (e.g. Nashik, Indore)...',
-    searchBtn: 'Check Weather',
-    useGps: 'Use Current GPS',
-    humidity: 'Humidity',
-    wind: 'Wind Speed',
-    rainProb: 'Rain Probability',
-    feelsLike: 'Feels Like',
-    alertsTitle: 'Active Weather Alerts',
-    noAlerts: 'No severe weather warnings detected for this window.',
-    advisoryTitle: 'Cautious Farming Advisory',
-    forecastTitle: '5-Day Forecast',
-    unavailableTitle: 'Weather Service Unavailable',
-  },
-  hi: {
-    title: 'मौसम पूर्वानुमान एवं कृषि सलाह',
-    subtitle: 'स्थानीय मौसम, बारिश की संभावना, हवा की गति और खेती के लिए सावधानीपूर्ण सलाह।',
-    searchPlaceholder: 'शहर या जिला लिखें (जैसे नासिक, इंदौर)...',
-    searchBtn: 'मौसम देखें',
-    useGps: 'GPS लोकेशन चुनें',
-    humidity: 'नमी (आर्द्रता)',
-    wind: 'हवा की गति',
-    rainProb: 'बारिश की संभावना',
-    feelsLike: 'महसूस तापमान',
-    alertsTitle: 'मौसम चेतावनियां',
-    noAlerts: 'इस अवधि के लिए कोई गंभीर मौसम चेतावनी नहीं है।',
-    advisoryTitle: 'कृषि कार्य सलाह',
-    forecastTitle: '5 दिन का पूर्वानुमान',
-    unavailableTitle: 'मौसम सेवा उपलब्ध नहीं है',
-  },
-  mr: {
-    title: 'हवामान अंदाज आणि कृषी सल्ला',
-    subtitle: 'स्थानिक हवामान, पावसाची शक्यता, वाऱ्याचा वेग आणि शेती नियोजनासाठी सुरक्षित मार्गदर्शन.',
-    searchPlaceholder: 'शहर किंवा जिल्हा शोधा (उदा. नाशिक, पुणे)...',
-    searchBtn: 'हवामान पहा',
-    useGps: 'सध्याचे GPS स्थान',
-    humidity: 'आर्द्रता',
-    wind: 'वाऱ्याचा वेग',
-    rainProb: 'पावसाची शक्यता',
-    feelsLike: 'जाणवणारे तापमान',
-    alertsTitle: 'हवामान सतर्कता',
-    noAlerts: 'सध्या कोणताही गंभीर हवामान इशारा नाही.',
-    advisoryTitle: 'शेतीसाठी व्यावहारिक सल्ला',
-    forecastTitle: '५ दिवसांचा अंदाज',
-    unavailableTitle: 'हवामान सेवा सध्या उपलब्ध नाही',
-  },
-};
-
 export default function WeatherPage() {
-  const { language } = useLanguage();
-  const c = COPY[language] || COPY.en;
+  const { language, dict } = useLanguage();
+  const c = dict.weather;
 
   const [cityInput, setCityInput] = useState('Pune');
   const [weather, setWeather] = useState(null);
@@ -284,7 +233,7 @@ export default function WeatherPage() {
               onClick={() => loadWeather({ city: cityInput || 'Pune' })}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold"
             >
-              <RefreshCw className="h-4 w-4" /> Retry
+              <RefreshCw className="h-4 w-4" /> {c.retry}
             </button>
           </div>
         ) : weather ? (
@@ -391,8 +340,8 @@ export default function WeatherPage() {
                       {day.low}°C – {day.high}°C
                     </div>
                     <div className="text-xs text-muted-foreground space-y-0.5">
-                      <div>Rain: {day.rainProbability}%</div>
-                      <div>Humidity: {day.humidity}% • Wind: {day.windSpeedKmh} km/h</div>
+                      <div>{c.rainLabel}: {day.rainProbability}%</div>
+                      <div>{c.humidity}: {day.humidity}% • {c.wind}: {day.windSpeedKmh} km/h</div>
                     </div>
                   </div>
                 ))}

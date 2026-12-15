@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', 'Noto Sans Devanagari', 'Nirmala UI', 'Kohinoor Devanagari', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-heading: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Nirmala UI', 'Kohinoor Devanagari', ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -79,15 +79,44 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+.dark {
+  /* Deep Forest & Charcoal Dark Theme Tokens */
+  --background: #0B120E;
+  --foreground: #ECF3EE;
+  --card: #121D17;
+  --card-foreground: #ECF3EE;
+  --popover: #16231C;
+  --popover-foreground: #ECF3EE;
+  --primary: #34A853;
+  --primary-foreground: #07120B;
+  --secondary: #22C55E;
+  --secondary-foreground: #07120B;
+  --muted: #1A2820;
+  --muted-foreground: #A3B5A8;
+  --accent: #F59E0B;
+  --accent-foreground: #0D1410;
+  --destructive: #EF4444;
+  --border: #25382D;
+  --input: #2A4033;
+  --ring: #34A853;
+
+  --sidebar: #09110D;
+  --sidebar-foreground: #ECF3EE;
+  --sidebar-primary: #34A853;
+  --sidebar-primary-foreground: #07120B;
+  --sidebar-accent: #14241B;
+  --sidebar-accent-foreground: #ECF3EE;
+  --sidebar-border: #1C2E24;
+  --sidebar-ring: #F59E0B;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
 
   html {
-    @apply font-sans scroll-smooth;
-    background-color: #F7F5EE;
-    color: #1C241E;
+    @apply font-sans scroll-smooth bg-background text-foreground;
   }
 
   body {
@@ -96,9 +125,46 @@
   }
 
   ::selection {
-    background-color: #14452F;
-    color: #F7F5EE;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
   }
+}
+
+/* Dark-mode surface harmonization for legacy Earth-Cream utility classes outside printable poster sheets */
+.dark :where(.bg-\[\#F7F5EE\], .bg-\[\#FAF8F3\], .bg-\[\#FAF8F3\]\/95):not(.km-poster-sheet):not(.km-poster-sheet *) {
+  background-color: var(--background);
+}
+
+.dark :where(.bg-white):not(.km-poster-sheet):not(.km-poster-sheet *) {
+  background-color: var(--card);
+}
+
+.dark :where(.bg-\[\#EFECE2\], .bg-\[\#E4DEC9\]):not(.km-poster-sheet):not(.km-poster-sheet *) {
+  background-color: var(--muted);
+}
+
+.dark :where(.border-\[\#DFD9C8\], .border-\[\#EFECE2\]):not(.km-poster-sheet):not(.km-poster-sheet *) {
+  border-color: var(--border);
+}
+
+.dark :where(.text-\[\#1C241E\]):not(.km-poster-sheet):not(.km-poster-sheet *) {
+  color: var(--foreground);
+}
+
+.dark :where(.text-\[\#4A564D\], .text-\[\#6B766E\]):not(.km-poster-sheet):not(.km-poster-sheet *) {
+  color: var(--muted-foreground);
+}
+
+.dark :where(.text-\[\#14452F\]):not(.km-poster-sheet):not(.km-poster-sheet *) {
+  color: #6EE7B7;
+}
+
+.dark :where(.bg-\[\#14452F\] .text-\[\#14452F\]) {
+  color: #14452F;
+}
+
+.dark :where(.km-card-hover:hover) {
+  box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.45), 0 4px 10px -4px rgba(0, 0, 0, 0.35);
 }
 
 .tabular-nums {

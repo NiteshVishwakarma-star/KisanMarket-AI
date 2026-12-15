@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 
 export function ToolShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F5EE] text-[#1C241E]">
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
       <SiteHeader />
       <div className="flex-1">{children}</div>
       <SiteFooter />

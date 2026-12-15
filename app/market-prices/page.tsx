@@ -20,6 +20,7 @@ import { saveData, getData } from "@/lib/indexedDB";
 import { Mandi, HistoricalPrice, PricePrediction } from "@/lib/types";
 import { Search, MapPin, Filter, Sparkles, Info, ArrowRight, TrendingUp, WifiOff, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface CsvMandiRecord {
   date: string;
@@ -53,6 +54,7 @@ interface AgmarknetRecord {
 const OFFLINE_CACHE_KEY = "kisanmarket_agmarknet_cache";
 
 export default function MarketPricesPage() {
+  const { t } = useLanguage();
   const [selectedCrop, setSelectedCrop] = useState("Onion");
   const [selectedLocation, setSelectedLocation] = useState("Nashik, Maharashtra");
   const [searchTerm, setSearchTerm] = useState("");
@@ -222,33 +224,33 @@ export default function MarketPricesPage() {
   const bestMandi = markets.find((m) => m.isRecommended) || markets[0];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F5EE] text-[#1C241E]">
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
       <SiteHeader />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <PageHeader
-          title="APMC Market Prices, Forecast & Net Calculator"
-          subtitle="Freshness-validated mandi modal rates (INR/Quintal & derived INR/kg), chronological trends, multi-horizon price forecasts, and net return math."
-          badgeText="APMC Price Intelligence"
+          title={t("marketPrices.title")}
+          subtitle={t("marketPrices.subtitle")}
+          badgeText={t("marketPrices.badge")}
           icon={<TrendingUp className="w-4 h-4 text-[#FACC15]" />}
           actionButton={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => {
                   loadAgmarknetIntelligence(true);
-                  setRefreshTick((t) => t + 1);
+                  setRefreshTick((tk) => tk + 1);
                 }}
-                className="h-11 px-4 rounded-xl border-[#DFD9C8] bg-white text-[#14452F] font-bold text-xs gap-1.5"
+                className="h-11 px-4 rounded-xl border-border bg-card text-foreground hover:bg-muted font-bold text-xs gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Refresh Data</span>
+                <span>{t("marketPrices.refreshBtn")}</span>
               </Button>
               <Link href="/ai-recommendations">
                 <Button className="km-btn-press bg-[#EAB308] hover:bg-[#CA8A04] text-[#1C241E] font-bold text-xs h-11 px-5 rounded-xl gap-2">
                   <Sparkles className="w-4 h-4" />
-                  <span>Get AI Recommendation</span>
+                  <span>{t("nav.aiRecommendations")}</span>
                 </Button>
               </Link>
             </div>
@@ -275,7 +277,7 @@ export default function MarketPricesPage() {
         />
 
         {isOfflineCache && (
-          <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="flex items-center gap-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
             <WifiOff className="h-4 w-4 shrink-0" />
             <span>Offline mode active: displaying last saved APMC snapshot from IndexedDB.</span>
           </div>
@@ -283,8 +285,8 @@ export default function MarketPricesPage() {
 
         {/* Dynamic Commodity Quick Selector */}
         <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-wider text-[#4A564D] block">
-            Select Commodity
+          <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+            {t("marketPrices.cropLabel")}
           </label>
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {availableCommodities.map((cropName) => {
@@ -319,25 +321,25 @@ export default function MarketPricesPage() {
         </div>
 
         {/* Search, State & Distance Filter */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-white p-4 rounded-2xl border border-[#DFD9C8]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-card p-4 rounded-2xl border border-border">
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4A564D]" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search mandi, crop, or city..."
+              placeholder={t("marketPrices.searchPlaceholder")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-11 pl-10 pr-3 bg-[#FAF8F3] border border-[#DFD9C8] rounded-xl text-sm text-[#1C241E] focus:outline-none focus:bg-white focus:border-[#14452F]"
+              className="w-full h-11 pl-10 pr-3 bg-background border border-border rounded-xl text-sm text-foreground focus:outline-none focus:border-primary"
             />
           </div>
 
           <select
             value={selectedStateFilter}
             onChange={(e) => setSelectedStateFilter(e.target.value)}
-            aria-label="Filter APMC State"
-            className="w-full h-11 px-3 bg-[#FAF8F3] border border-[#DFD9C8] rounded-xl text-sm text-[#1C241E] focus:outline-none focus:bg-white focus:border-[#14452F]"
+            aria-label={t("marketPrices.stateFilterLabel")}
+            className="w-full h-11 px-3 bg-background border border-border rounded-xl text-sm text-foreground focus:outline-none focus:border-primary"
           >
-            <option value="">All India States (APMC)</option>
+            <option value="">{t("marketPrices.allStates")}</option>
             {availableStates.map((st) => (
               <option key={st} value={st}>
                 {st}

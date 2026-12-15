@@ -1,8 +1,11 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
 import { ShieldCheck, Sprout, TrendingUp, Users, ArrowRight } from "lucide-react";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const PHOTO_CREDITS = [
   {
@@ -45,7 +48,7 @@ const PHOTO_CREDITS = [
     subject: "Split Red Lentils (Pulses)",
     author: "Eliska Jindriskova",
     licence: "CC BY-SA 4.0",
-    url: "https://commons.wikimedia.org/wiki/File:Su%C5%A1en%C3%A1_p%C5%AFlen%C3%A1_%C4%8Derven%C3%A1_%C4%8Do%C4%8Dka.jpg",
+    url: "https://commons.wikimedia.org/wiki/File:Su%C5%A1en%C3%A1_%C4%8Derven%C3%A1_%C4%8Do%C4%8Dka.jpg",
   },
   {
     subject: "Turmeric Root & Powder",
@@ -68,91 +71,72 @@ const PHOTO_CREDITS = [
 ];
 
 export default function AboutPage() {
+  const { dict } = useLanguage();
+  const a = dict.about;
+
+  const cards = [
+    { title: a.pillars.mandiTitle, body: a.pillars.mandiBody, icon: TrendingUp },
+    { title: a.pillars.privacyTitle, body: a.pillars.privacyBody, icon: ShieldCheck },
+    { title: a.pillars.fpoTitle, body: a.pillars.fpoBody, icon: Users },
+  ];
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F5EE] text-[#1C241E]">
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
       <SiteHeader />
 
       <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12">
         <section className="space-y-4">
-          <h1 className="font-heading text-3xl sm:text-5xl font-extrabold text-[#14452F] leading-tight">
-            Built to Help Farmers Keep More of What They Grow
+          <h1 className="font-heading text-3xl sm:text-5xl font-extrabold text-[#14452F] dark:text-emerald-300 leading-tight">
+            {a.title}
           </h1>
-          <p className="text-base sm:text-lg text-[#4A564D] leading-relaxed max-w-3xl">
-            KisanMarket AI combines verified regional APMC mandi benchmarks, transparent net-realization calculations, direct farm-lot listings, and a practical multilingual assistant so growers never have to sell blind.
+          <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-3xl">
+            {a.subtitle}
           </p>
         </section>
 
         <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[
-            {
-              title: "Mandi Transparency",
-              body: "Modal prices, distance estimates, and handling math are presented side-by-side so farmers compare real net payout rather than gross rates alone.",
-              icon: TrendingUp,
-            },
-            {
-              title: "Privacy-First Trade",
-              body: "Farmers publish crop quantities and district locations publicly while private phone numbers and emails stay protected behind authenticated accounts.",
-              icon: ShieldCheck,
-            },
-            {
-              title: "FPO & Direct Buyers",
-              body: "Supports both individual growers and Farmer Producer Organizations seeking bulk procurement tenders.",
-              icon: Users,
-            },
-          ].map((item) => {
+          {cards.map((item) => {
             const Icon = item.icon;
             return (
-              <div
-                key={item.title}
-                className="bg-white border border-[#DFD9C8] rounded-2xl p-6 space-y-3"
-              >
+              <div key={item.title} className="bg-card border border-border rounded-2xl p-6 space-y-3">
                 <div className="w-10 h-10 rounded-xl bg-[#14452F] text-[#FACC15] flex items-center justify-center">
                   <Icon className="w-5 h-5" />
                 </div>
-                <h2 className="font-heading font-bold text-lg text-[#1C241E]">{item.title}</h2>
-                <p className="text-sm text-[#4A564D] leading-relaxed">{item.body}</p>
+                <h2 className="font-heading font-bold text-lg text-foreground">{item.title}</h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">{item.body}</p>
               </div>
             );
           })}
         </section>
 
-        <section className="bg-[#14452F] text-white rounded-3xl p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+        <section className="bg-[#14452F] dark:bg-[#0F2E20] text-white rounded-3xl p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border border-[#215B3F]">
           <div className="space-y-2">
-            <h2 className="font-heading text-2xl font-extrabold">Explore Live Produce Lots</h2>
-            <p className="text-sm text-[#CDE0D2]">
-              Filter crops across districts, compare rates, or ask our AI assistant before dispatching.
-            </p>
+            <h2 className="font-heading text-2xl font-extrabold">{a.ctaExplore}</h2>
+            <p className="text-sm text-[#CDE0D2]">{dict.home.heroSubtitle}</p>
           </div>
           <Link
             href="/marketplace"
             className="km-btn-press inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#EAB308] text-[#1C241E] font-bold text-sm shrink-0"
           >
             <Sprout className="w-4 h-4" />
-            <span>Open Marketplace</span>
+            <span>{a.ctaExplore}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </section>
 
         {/* Wikimedia Commons Photo Attributions */}
-        <section id="photo-credits" className="bg-white border border-[#DFD9C8] rounded-2xl p-6 space-y-4">
-          <h2 className="font-heading font-bold text-lg text-[#14452F]">
-            Agricultural Photography Credits
+        <section id="photo-credits" className="bg-card border border-border rounded-2xl p-6 space-y-4">
+          <h2 className="font-heading font-bold text-lg text-[#14452F] dark:text-emerald-300">
+            {a.creditsTitle}
           </h2>
-          <p className="text-sm text-[#4A564D]">
-            Marketplace crop photographs are sourced under Creative Commons and Public Domain licences via Wikimedia Commons:
-          </p>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#4A564D]">
+          <p className="text-sm text-muted-foreground">{a.creditsSubtitle}</p>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-muted-foreground">
             {PHOTO_CREDITS.map((c) => (
-              <li key={c.subject} className="p-3 rounded-xl bg-[#FAF8F3] border border-[#EFECE2]">
-                <p className="font-bold text-[#1C241E]">{c.subject}</p>
+              <li key={c.subject} className="p-3 rounded-xl bg-background border border-border">
+                <p className="font-bold text-foreground">{c.subject}</p>
                 <p className="mt-0.5">
                   By {c.author} ({c.licence}) —{" "}
-                  <a
-                    href={c.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline text-[#14452F]"
-                  >
+                  <a href={c.url} target="_blank" rel="noreferrer" className="underline text-primary">
                     Wikimedia Commons
                   </a>
                 </p>

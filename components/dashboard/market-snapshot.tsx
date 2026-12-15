@@ -25,7 +25,7 @@ export function MarketSnapshot({
           <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-2">
             <span>Market Price Snapshot</span>
             {isStale ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 Stale Historical Data{latestDataDate ? ` (${latestDataDate})` : ""}
               </span>
@@ -42,7 +42,7 @@ export function MarketSnapshot({
       </div>
 
       {markets.length === 0 ? (
-        <div className="p-5 rounded-2xl border border-amber-200 bg-amber-50/70 text-xs sm:text-sm text-amber-900">
+        <div className="p-5 rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
           No verified APMC mandi price records match the selected commodity right now. No fabricated fallback prices are shown.
         </div>
       ) : (

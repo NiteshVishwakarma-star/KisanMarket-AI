@@ -143,12 +143,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={{ user, isLoading, login, signup, logout, updateProfile }}>
       {showProtectedGate ? (
-        <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F5EE] text-[#1C241E] gap-3 p-6">
+        <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground gap-3 p-6">
           <div className="w-12 h-12 rounded-xl bg-[#14452F] flex items-center justify-center shadow-sm">
             <Sprout className="w-7 h-7 text-[#FACC15] stroke-[2.2]" />
           </div>
-          <div className="flex items-center gap-2 text-sm font-medium text-[#4A564D]">
-            <Loader2 className="w-4 h-4 animate-spin text-[#2E7D32]" />
+          <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <Loader2 className="w-4 h-4 animate-spin text-primary" />
             <span>{isLoading ? "Loading your farmer account..." : "Redirecting to sign in..."}</span>
           </div>
         </div>

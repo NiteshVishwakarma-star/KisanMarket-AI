@@ -28,79 +28,6 @@ const VERCEL_SAFE_DATA_URL_BYTES = Math.floor(3.8 * 1024 * 1024);
 const REQUEST_TIMEOUT_MS = 35000;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 
-const COPY = {
-  en: {
-    title: 'AI Crop Doctor & Advisory',
-    subtitle:
-      'Share crop details, field symptoms, and an optional clear leaf photo for cautious, safe preliminary guidance.',
-    cropLabel: 'Crop Name',
-    cropPlaceholder: 'e.g., Tomato, Wheat, Onion, Cotton',
-    locationLabel: 'District / State',
-    locationPlaceholder: 'e.g., Nashik, Maharashtra',
-    stageLabel: 'Growth Stage',
-    symptomsLabel: 'Observed Symptoms',
-    symptomsPlaceholder: 'Describe leaf spots, yellowing, curling, wilting, or visible insects...',
-    uploadLabel: 'Crop / Leaf Photo (Optional, JPG/JPEG/PNG/WebP up to 5 MB)',
-    choosePhoto: 'Choose Photo or Drag & Drop',
-    changePhoto: 'Change Photo',
-    removePhoto: 'Remove',
-    analyzeBtn: 'Get Cautious Crop Advisory',
-    analyzing: 'Analyzing safely...',
-    possibleIssues: 'Possible Factors to Check',
-    observedClues: 'Observed & Reported Clues',
-    safeSteps: 'Safe Next Steps',
-    preventiveSteps: 'Preventive Care Practices',
-    uncertaintyTitle: 'Uncertainty & Field Verification',
-    offlineSavedTitle: 'Last Saved Offline Advisory',
-  },
-  hi: {
-    title: 'AI फसल डॉक्टर एवं कृषि सलाह',
-    subtitle: 'प्रारंभिक सुरक्षित मार्गदर्शन के लिए फसल का नाम, लक्षण और साफ पत्ती की फोटो साझा करें।',
-    cropLabel: 'फसल का नाम',
-    cropPlaceholder: 'जैसे टमाटर, गेहूं, प्याज, कपास',
-    locationLabel: 'जिला / राज्य',
-    locationPlaceholder: 'जैसे नासिक, महाराष्ट्र',
-    stageLabel: 'फसल की अवस्था',
-    symptomsLabel: 'दिखाई देने वाले लक्षण',
-    symptomsPlaceholder: 'पत्तियों पर धब्बे, पीलापन, मुड़ना, मुरझाना या कीट का विवरण लिखें...',
-    uploadLabel: 'फसल / पत्ती की फोटो (वैकल्पिक, JPG/JPEG/PNG/WebP अधिकतम 5 MB)',
-    choosePhoto: 'फोटो चुनें या यहाँ खींचें',
-    changePhoto: 'फोटो बदलें',
-    removePhoto: 'हटाएं',
-    analyzeBtn: 'प्रारंभिक कृषि सलाह प्राप्त करें',
-    analyzing: 'सुरक्षित विश्लेषण जारी है...',
-    possibleIssues: 'संभावित समस्याएं (जांच हेतु)',
-    observedClues: 'देखे गए लक्षण व संकेत',
-    safeSteps: 'सुरक्षित अगले कदम',
-    preventiveSteps: 'बचाव के उपाय',
-    uncertaintyTitle: 'अनिश्चितता और खेत सत्यापन',
-    offlineSavedTitle: 'पिछली सहेजी गई सलाह',
-  },
-  mr: {
-    title: 'AI पीक डॉक्टर आणि सल्लामसलत',
-    subtitle: 'सुरक्षित प्राथमिक मार्गदर्शनासाठी पिकाचे नाव, लक्षणे आणि पानांचा स्पष्ट फोटो द्या.',
-    cropLabel: 'पिकाचे नाव',
-    cropPlaceholder: 'उदा. टोमॅटो, कांदा, गहू, कापूस',
-    locationLabel: 'जिल्हा / राज्य',
-    locationPlaceholder: 'उदा. नाशिक, महाराष्ट्र',
-    stageLabel: 'पिकाची अवस्था',
-    symptomsLabel: 'दिसणारी लक्षणे',
-    symptomsPlaceholder: 'पानांवरील ठिपके, पिवळेपणा, चुरडा-मुरडा किंवा किडीचा प्रादुर्भाव लिहा...',
-    uploadLabel: 'पिकाचा / पानाचा फोटो (ऐच्छिक, JPG/JPEG/PNG/WebP कमाल 5 MB)',
-    choosePhoto: 'फोटो निवडा किंवा ड्रॅग करा',
-    changePhoto: 'फोटो बदला',
-    removePhoto: 'काढा',
-    analyzeBtn: 'सुरक्षित पीक सल्ला मिळवा',
-    analyzing: 'विश्लेषण सुरू आहे...',
-    possibleIssues: 'संभाव्य कारणे (पडताळणीसाठी)',
-    observedClues: 'नोंदवलेली लक्षणे',
-    safeSteps: 'सुरक्षित पुढील पावले',
-    preventiveSteps: 'प्रतिबंधात्मक उपाययोजना',
-    uncertaintyTitle: 'अनिश्चितता आणि प्रत्यक्ष तपासणी',
-    offlineSavedTitle: 'शेवटचा जतन केलेला सल्ला',
-  },
-};
-
 function formatFileSize(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return '0 KB';
   if (bytes < 1024) return `${bytes} B`;
@@ -206,70 +133,67 @@ async function buildTransportImage(dataUrl, mimeType) {
   };
 }
 
-function getAdvisoryStatusPresentation(resultState) {
+function getAdvisoryStatusPresentation(resultState, cd) {
   if (!resultState?.analysis) return null;
   const { analysis, analysisMode, visualAnalysisCompleted, hasImage, fromOfflineCache } = resultState;
 
   if (fromOfflineCache) {
     return {
       mode: 'offline_cache',
-      badge: 'Saved Offline Advisory',
+      badge: cd.badges.offlineCache,
       badgeClass: 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200',
       bannerClass: 'border-slate-200 bg-slate-50 dark:bg-slate-900/50 dark:border-slate-800 text-slate-700 dark:text-slate-300',
       icon: RefreshCw,
-      detail: 'Loaded your previous saved advisory from offline storage. Submit the form for a fresh check.',
+      detail: cd.statusDetails.offlineCache,
     };
   }
 
   if (analysisMode === 'image_assisted' || (visualAnalysisCompleted && analysis.source === 'gemini_vision')) {
     return {
       mode: 'image_assisted',
-      badge: 'Image-Assisted Advisory',
+      badge: cd.badges.imageAssisted,
       badgeClass: 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200',
       bannerClass: 'border-emerald-200 bg-emerald-50/80 dark:bg-emerald-950/30 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200',
       icon: Sparkles,
-      detail: 'Your uploaded crop photo was sent to Gemini Vision and visually analyzed alongside your details.',
+      detail: cd.statusDetails.imageAssisted,
     };
   }
 
   if (analysisMode === 'image_failed_text_only') {
     return {
       mode: 'image_failed_text_only',
-      badge: 'Text Advisory Retained (Visual Analysis Incomplete)',
+      badge: cd.badges.textRetained,
       badgeClass: 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200',
       bannerClass: 'border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 text-amber-900 dark:text-amber-200',
       icon: AlertTriangle,
-      detail:
-        'Visual analysis of the uploaded image could not be completed. Retained text-based advisory from your crop and symptom notes.',
+      detail: cd.statusDetails.textRetained,
     };
   }
 
   if (analysisMode === 'ai_unavailable' || analysis.source === 'offline_safe_guidance') {
     return {
       mode: 'ai_unavailable',
-      badge: 'AI Service Unavailable',
+      badge: cd.badges.aiUnavailable,
       badgeClass: 'bg-orange-50 dark:bg-orange-950/50 border-orange-300 dark:border-orange-700 text-orange-900 dark:text-orange-200',
       bannerClass: 'border-orange-300 bg-orange-50 dark:bg-orange-950/40 dark:border-orange-700 text-orange-900 dark:text-orange-200',
       icon: AlertTriangle,
-      detail: hasImage
-        ? 'Live AI vision service is currently unavailable. Your photo was NOT visually analyzed; showing safe non-diagnostic guidance based on your entered details.'
-        : 'Live AI advisory service is currently unavailable. Showing safe non-diagnostic guidance.',
+      detail: hasImage ? cd.statusDetails.aiUnavailableWithImage : cd.statusDetails.aiUnavailableTextOnly,
     };
   }
 
   return {
     mode: 'text_only',
-    badge: 'Text-Only Advisory',
+    badge: cd.badges.textOnly,
     badgeClass: 'bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-200',
     bannerClass: 'border-sky-200 bg-sky-50/70 dark:bg-sky-950/30 dark:border-sky-800 text-sky-900 dark:text-sky-200',
     icon: FileText,
-    detail: 'Generated from your crop details and symptom description (no photo submitted).',
+    detail: cd.statusDetails.textOnly,
   };
 }
 
 export default function CropAnalysisPage() {
-  const { language } = useLanguage();
-  const c = COPY[language] || COPY.en;
+  const { language, dict } = useLanguage();
+  const c = dict.cropDoctor;
 
   const [cropName, setCropName] = useState('');
   const [location, setLocation] = useState('');
@@ -527,7 +451,7 @@ export default function CropAnalysisPage() {
   };
 
   const analysis = resultState?.analysis || null;
-  const statusInfo = getAdvisoryStatusPresentation(resultState);
+  const statusInfo = getAdvisoryStatusPresentation(resultState, c);
 
   return (
     <div className="min-h-screen bg-background py-6 sm:py-10 px-4 sm:px-6 lg:px-8">
@@ -694,7 +618,7 @@ export default function CropAnalysisPage() {
                     <>
                       <Loader2 className="h-7 w-7 text-emerald-600 animate-spin mb-1.5" />
                       <span className="text-xs font-semibold text-muted-foreground">
-                        Reading image preview...
+                        {c.readingPreview}
                       </span>
                     </>
                   ) : (
@@ -705,7 +629,7 @@ export default function CropAnalysisPage() {
                         {c.choosePhoto}
                       </span>
                       <span className="text-[11px] text-muted-foreground mt-1">
-                        JPG, JPEG, PNG or WebP • Max 5 MB
+                        {c.uploadHint}
                       </span>
                     </>
                   )}
@@ -719,7 +643,7 @@ export default function CropAnalysisPage() {
                   className="mt-2 rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/40 dark:border-red-800 px-3 py-2 text-xs text-red-700 dark:text-red-300 flex items-start justify-between gap-2"
                 >
                   <div>
-                    <span className="font-bold block">Invalid Image</span>
+                    <span className="font-bold block">{c.invalidImageTitle}</span>
                     <span>{imageError}</span>
                   </div>
                   <button
@@ -794,7 +718,7 @@ export default function CropAnalysisPage() {
                   <div className="flex items-center gap-2">
                     <Leaf className="h-5 w-5 text-emerald-600" />
                     <span className="font-bold text-foreground">
-                      {resultState.fromOfflineCache ? c.offlineSavedTitle : 'Preliminary Field Advisory'}
+                      {resultState.fromOfflineCache ? c.offlineSavedTitle : c.preliminaryTitle}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -807,7 +731,7 @@ export default function CropAnalysisPage() {
                       </span>
                     )}
                     <span className="text-xs px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 font-semibold">
-                      Not a Confirmed Diagnosis ({analysis.confidenceLevel})
+                      {c.notConfirmedBadge} ({analysis.confidenceLevel})
                     </span>
                   </div>
                 </div>
@@ -880,7 +804,7 @@ export default function CropAnalysisPage() {
               <div className="rounded-2xl border border-dashed border-border bg-card/50 p-8 text-center space-y-2">
                 <RefreshCw className="h-7 w-7 text-muted-foreground mx-auto" />
                 <p className="text-sm text-muted-foreground">
-                  Fill in your crop details and symptoms on the left to receive safe, structured guidance.
+                  {c.emptyPlaceholder}
                 </p>
               </div>
             )}

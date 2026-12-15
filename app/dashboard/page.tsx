@@ -22,6 +22,7 @@ import { buyerService } from "@/lib/services/buyer-service";
 import { marketplaceService } from "@/lib/services/marketplace-service";
 import { EditListingModal } from "@/components/marketplace/edit-listing-modal";
 import { useAuth } from "@/lib/auth-context";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Mandi, Buyer, HistoricalPrice, SellRecommendation, PricePrediction } from "@/lib/types";
 import { MarketplaceProduct } from "@/lib/types/marketplace";
 import { MandiFreshnessReport } from "@/lib/mandi/freshness";
@@ -30,6 +31,7 @@ import { ArrowRight, Store, Pencil } from "lucide-react";
 
 export default function FarmerDashboardPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCrop, setSelectedCrop] = useState("Onion");
@@ -117,7 +119,7 @@ export default function FarmerDashboardPage() {
     : null;
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#F7F5EE]">
+    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
       <Sidebar className="hidden lg:flex" currentRoute="/dashboard" />
 
       <MobileNav
@@ -130,17 +132,18 @@ export default function FarmerDashboardPage() {
         <Header onMobileMenuOpen={() => setMobileMenuOpen(true)} />
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-[#DFD9C8] rounded-2xl px-4 py-3">
-            <p className="text-sm text-[#4A564D]">
-              Logged in as <strong className="text-[#14452F]">{farmerData.name}</strong> ({farmerData.location})
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-2xl px-4 py-3">
+            <p className="text-sm text-muted-foreground">
+              {t("dashboard.loggedInAs")}{" "}
+              <strong className="text-[#14452F] dark:text-emerald-300">{farmerData.name}</strong> ({farmerData.location})
             </p>
             <div className="flex items-center gap-3 text-sm font-semibold">
               <Link
                 href="/marketplace"
-                className="inline-flex items-center gap-1.5 text-[#14452F] hover:text-[#2E7D32]"
+                className="inline-flex items-center gap-1.5 text-[#14452F] dark:text-emerald-300 hover:underline"
               >
                 <Store className="w-4 h-4" />
-                <span>Browse Marketplace</span>
+                <span>{t("dashboard.browseMarketplace")}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -173,16 +176,18 @@ export default function FarmerDashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-4 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-lg font-bold text-[#1C241E]">My Crop Lots</h2>
+                <h2 className="text-lg font-bold text-foreground">{t("dashboard.myCropLots")}</h2>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#EFECE2] text-[#14452F] border border-[#DFD9C8]">
-                    {userListings.length > 0 ? `${userListings.length} Lots` : "No Active Lots"}
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-muted text-foreground border border-border">
+                    {userListings.length > 0
+                      ? t("dashboard.lotsCount", { count: userListings.length })
+                      : t("dashboard.noActiveLots")}
                   </span>
                   <Link
                     href="/my-listings"
-                    className="text-xs font-bold text-[#14452F] hover:underline"
+                    className="text-xs font-bold text-[#14452F] dark:text-emerald-300 hover:underline"
                   >
-                    Manage All
+                    {t("dashboard.manageAll")}
                   </Link>
                 </div>
               </div>
@@ -192,43 +197,43 @@ export default function FarmerDashboardPage() {
                   {userListings.slice(0, 3).map((item) => (
                     <div
                       key={item.id}
-                      className="p-4 bg-white border border-[#DFD9C8] rounded-2xl shadow-2xs space-y-2"
+                      className="p-4 bg-card border border-border rounded-2xl shadow-2xs space-y-2"
                     >
                       <div className="flex justify-between items-center gap-2">
-                        <span className="font-bold text-[#1C241E] text-sm truncate">{item.name}</span>
-                        <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#EFECE2] text-[#14452F] border border-[#DFD9C8] shrink-0">
+                        <span className="font-bold text-foreground text-sm truncate">{item.name}</span>
+                        <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-muted text-foreground border border-border shrink-0">
                           {item.status}
                         </span>
                       </div>
-                      <p className="text-xs text-[#4A564D] tabular-nums">
-                        Quantity:{" "}
-                        <span className="font-semibold text-[#1C241E]">
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {t("dashboard.quantity")}:{" "}
+                        <span className="font-semibold text-foreground">
                           {Number(item.quantity_available).toLocaleString("en-IN")} {item.unit}
                         </span>
                       </p>
-                      <p className="text-xs text-[#4A564D] tabular-nums">
-                        Asking Price:{" "}
-                        <span className="font-semibold text-[#2E7D32]">
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {t("dashboard.askingPrice")}:{" "}
+                        <span className="font-semibold text-primary">
                           ₹{Number(item.price_per_unit).toLocaleString("en-IN")}/{item.unit}
                         </span>
                       </p>
-                      <p className="text-xs text-[#4A564D] truncate">
+                      <p className="text-xs text-muted-foreground truncate">
                         {item.district}, {item.state}
                       </p>
-                      <div className="pt-2 border-t border-[#EFECE2] flex items-center justify-between gap-2">
+                      <div className="pt-2 border-t border-border flex items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => setEditingListing(item)}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-[#14452F] hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-[#14452F] dark:text-emerald-300 hover:underline"
                         >
                           <Pencil className="w-3 h-3" />
-                          <span>Edit</span>
+                          <span>{t("dashboard.edit")}</span>
                         </button>
                         <Link
                           href={`/marketplace/${item.id}`}
-                          className="text-xs font-semibold text-[#2E7D32] hover:underline"
+                          className="text-xs font-semibold text-primary hover:underline"
                         >
-                          View Details →
+                          {t("dashboard.viewDetails")} →
                         </Link>
                       </div>
                     </div>
@@ -263,11 +268,11 @@ export default function FarmerDashboardPage() {
 
           <BuyerMatches buyers={buyers} />
 
-          <footer className="pt-6 border-t border-[#DFD9C8] text-center text-xs text-[#4A564D] space-y-1">
-            <p className="font-semibold text-[#14452F]">
-              KisanMarket AI Platform • Sell Smarter. Earn Better.
+          <footer className="pt-6 border-t border-border text-center text-xs text-muted-foreground space-y-1">
+            <p className="font-semibold text-[#14452F] dark:text-emerald-300">
+              {t("dashboard.footerTag")}
             </p>
-            <p>Designed for Indian Farmers &amp; Transparent APMC Mandi Discovery.</p>
+            <p>{t("dashboard.footerSub")}</p>
           </footer>
         </main>
       </div>

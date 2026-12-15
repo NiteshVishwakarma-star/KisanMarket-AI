@@ -3,6 +3,7 @@
 import React from "react";
 import { SlidersHorizontal, X, Check, MapPin, Sprout, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { MarketplaceFacets, MarketplaceFilters } from "@/lib/types/marketplace";
 
 interface FilterPanelProps {
@@ -24,6 +25,7 @@ export function MarketplaceFilterPanel({
   variant = "sidebar",
   onCloseDrawer,
 }: FilterPanelProps) {
+  const { t } = useLanguage();
   const categories = facets?.categories || [];
   const selectedCategories = draft.categories || [];
   const priceBoundMin = facets?.priceRange.min ?? 0;
@@ -42,16 +44,16 @@ export function MarketplaceFilterPanel({
   return (
     <div className="space-y-6">
       {variant === "drawer" && (
-        <div className="flex items-center justify-between pb-4 border-b border-[#DFD9C8]">
+        <div className="flex items-center justify-between pb-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-5 h-5 text-[#14452F]" />
-            <h2 className="font-heading font-bold text-lg text-[#1C241E]">Filter Produce</h2>
+            <SlidersHorizontal className="w-5 h-5 text-primary" />
+            <h2 className="font-heading font-bold text-lg text-foreground">{t("marketplace.filters")}</h2>
           </div>
           <button
             type="button"
             onClick={onCloseDrawer}
-            className="p-2 rounded-lg text-[#4A564D] hover:bg-[#EFECE2]"
-            aria-label="Close filters"
+            className="p-2 rounded-lg text-muted-foreground hover:bg-muted"
+            aria-label={t("common.close")}
           >
             <X className="w-5 h-5" />
           </button>
@@ -61,7 +63,7 @@ export function MarketplaceFilterPanel({
       {/* Categories */}
       {categories.length > 0 && (
         <div className="space-y-3">
-          <h3 className="font-heading font-bold text-sm text-[#14452F]">Category</h3>
+          <h3 className="font-heading font-bold text-sm text-[#14452F] dark:text-emerald-300">{t("marketplace.categories")}</h3>
           <div className="space-y-2">
             {categories.map((cat) => {
               const checked = selectedCategories.includes(cat.name);
@@ -357,15 +359,15 @@ export function MarketplaceFilterPanel({
       </div>
 
       {/* Action Controls */}
-      <div className="pt-4 border-t border-[#DFD9C8] grid grid-cols-2 gap-2.5">
+      <div className="pt-4 border-t border-border grid grid-cols-2 gap-2.5">
         <Button
           type="button"
           variant="outline"
           onClick={onClearAll}
-          className="km-btn-press h-11 rounded-xl border-[#DFD9C8] bg-white text-[#1C241E] hover:bg-[#EFECE2] font-semibold text-sm gap-1.5"
+          className="km-btn-press h-11 rounded-xl border-border bg-card text-foreground hover:bg-muted font-semibold text-sm gap-1.5"
         >
           <RotateCcw className="w-4 h-4" />
-          <span>Clear All</span>
+          <span>{t("marketplace.clearFilters")}</span>
         </Button>
 
         <Button
@@ -374,10 +376,10 @@ export function MarketplaceFilterPanel({
             onApply();
             onCloseDrawer?.();
           }}
-          className="km-btn-press h-11 rounded-xl bg-[#14452F] hover:bg-[#0E3423] text-white font-semibold text-sm gap-1.5"
+          className="km-btn-press h-11 rounded-xl bg-[#14452F] hover:bg-[#0E3423] dark:bg-emerald-600 text-white font-semibold text-sm gap-1.5"
         >
           <Check className="w-4 h-4" />
-          <span>Apply Filters</span>
+          <span>{t("marketplace.applyFilters")}</span>
         </Button>
       </div>
     </div>

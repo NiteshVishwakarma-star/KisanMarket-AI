@@ -1,7 +1,10 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
 import { MapPin, Calendar, UserCheck, ArrowRight, Scale, Sprout, Pencil } from "lucide-react";
 import { MarketplaceProduct } from "@/lib/types/marketplace";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ProductCardProps {
   product: MarketplaceProduct;
@@ -21,6 +24,7 @@ function formatListingDate(dateString?: string | null): string {
 }
 
 export function ProductCard({ product, currentUserId, onEditClick }: ProductCardProps) {
+  const { t } = useLanguage();
   const locationParts = [product.city_village, product.district, product.state].filter(Boolean);
   const locationLabel = locationParts.join(", ");
   const dateLabel = formatListingDate(product.harvest_date || product.created_at);
@@ -45,7 +49,7 @@ export function ProductCard({ product, currentUserId, onEditClick }: ProductCard
             {product.is_organic && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FEF3C7] text-[#854D0E] border border-[#FDE68A] text-xs font-bold">
                 <Sprout className="w-3.5 h-3.5" />
-                Organic
+                {t("marketplace.organicBadge")}
               </span>
             )}
           </div>
@@ -71,21 +75,21 @@ export function ProductCard({ product, currentUserId, onEditClick }: ProductCard
           </div>
 
           {/* Price + Available Quantity */}
-          <div className="flex items-baseline justify-between gap-2 pt-3 border-t border-[#EFECE2]">
+          <div className="flex items-baseline justify-between gap-2 pt-3 border-t border-border">
             <div>
-              <span className="text-xs font-medium text-[#4A564D] block">Asking Price</span>
+              <span className="text-xs font-medium text-muted-foreground block">{t("dashboard.askingPrice")}</span>
               <div className="flex items-baseline gap-1 tabular-nums">
-                <span className="text-2xl font-extrabold text-[#14452F]">
+                <span className="text-2xl font-extrabold text-[#14452F] dark:text-emerald-300">
                   ₹{Number(product.price_per_unit).toLocaleString("en-IN")}
                 </span>
-                <span className="text-sm font-semibold text-[#4A564D]">/{product.unit}</span>
+                <span className="text-sm font-semibold text-muted-foreground">/{product.unit}</span>
               </div>
             </div>
 
             <div className="text-right tabular-nums">
-              <span className="text-xs font-medium text-[#4A564D] block">Available</span>
-              <span className="inline-flex items-center gap-1 text-sm font-bold text-[#1C241E]">
-                <Scale className="w-3.5 h-3.5 text-[#2E7D32]" />
+              <span className="text-xs font-medium text-muted-foreground block">{t("marketplace.available")}</span>
+              <span className="inline-flex items-center gap-1 text-sm font-bold text-foreground">
+                <Scale className="w-3.5 h-3.5 text-primary" />
                 {Number(product.quantity_available).toLocaleString("en-IN")} {product.unit}
               </span>
             </div>
@@ -118,27 +122,27 @@ export function ProductCard({ product, currentUserId, onEditClick }: ProductCard
             <button
               type="button"
               onClick={() => onEditClick(product)}
-              className="km-btn-press h-11 px-3.5 rounded-xl bg-white hover:bg-[#EFECE2] text-[#14452F] border border-[#14452F]/35 font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+              className="km-btn-press h-11 px-3.5 rounded-xl bg-card hover:bg-muted text-foreground border border-border font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
               aria-label={`Edit ${product.name}`}
             >
               <Pencil className="w-4 h-4" />
-              <span>Edit</span>
+              <span>{t("common.edit")}</span>
             </button>
           ) : (
             <Link
               href={`/marketplace/${product.id}?edit=1`}
-              className="km-btn-press h-11 px-3.5 rounded-xl bg-white hover:bg-[#EFECE2] text-[#14452F] border border-[#14452F]/35 font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+              className="km-btn-press h-11 px-3.5 rounded-xl bg-card hover:bg-muted text-foreground border border-border font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
               aria-label={`Edit ${product.name}`}
             >
               <Pencil className="w-4 h-4" />
-              <span>Edit</span>
+              <span>{t("common.edit")}</span>
             </Link>
           ))}
         <Link
           href={`/marketplace/${product.id}`}
-          className="km-btn-press flex-1 h-11 rounded-xl bg-[#14452F] hover:bg-[#0E3423] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+          className="km-btn-press flex-1 h-11 rounded-xl bg-[#14452F] hover:bg-[#0E3423] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
         >
-          <span>View Details</span>
+          <span>{t("common.viewDetails")}</span>
           <ArrowRight className="w-4 h-4" />
         </Link>
       </div>

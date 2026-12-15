@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { DEFAULT_POSTER_CONFIG } from "@/lib/poster/default-poster-data";
 import { PosterConfig, PosterVisualKey } from "@/lib/poster/poster-types";
 import { PosterVisualBlock } from "@/components/poster/poster-diagrams";
@@ -225,31 +226,32 @@ export function ResearchPosterClient() {
   return (
     <div
       ref={stageRef}
-      className="min-h-screen flex flex-col bg-[#E5ECE6] text-[#18221B] print:bg-white"
+      className="min-h-screen flex flex-col bg-[#E5ECE6] dark:bg-background text-[#18221B] dark:text-foreground print:bg-white"
     >
       {/* Interactive Studio Toolbar */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#B7CEBE] px-4 py-2.5 print:hidden">
+      <header className="sticky top-0 z-40 bg-white dark:bg-card border-b border-[#B7CEBE] dark:border-border px-4 py-2.5 print:hidden">
         <div className="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#14452F] px-2.5 py-1.5 rounded border border-[#B7CEBE] bg-[#EDF5EE]"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#14452F] dark:text-emerald-300 px-2.5 py-1.5 rounded border border-[#B7CEBE] dark:border-border bg-[#EDF5EE] dark:bg-muted"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>KisanMarket AI</span>
             </Link>
             <div>
-              <h1 className="font-heading text-sm sm:text-base font-extrabold text-[#14452F]">
+              <h1 className="font-heading text-sm sm:text-base font-extrabold text-[#14452F] dark:text-emerald-300">
                 ShodhVedh 2026–27 Academic Poster Studio
               </h1>
-              <p className="text-[11px] text-[#47584D] hidden sm:block">
+              <p className="text-[11px] text-[#47584D] dark:text-muted-foreground hidden sm:block">
                 100 cm × 100 cm (1:1 Flex) • Category IV • UG Level 1 • Zero Identity Disclosure
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded border border-[#B7CEBE] bg-[#F4F8F4] p-0.5">
+            <ThemeSwitcher />
+            <div className="inline-flex rounded border border-[#B7CEBE] dark:border-border bg-[#F4F8F4] dark:bg-muted p-0.5">
               <button
                 type="button"
                 onClick={() => setMode("interactive")}

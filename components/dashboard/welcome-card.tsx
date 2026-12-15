@@ -1,6 +1,9 @@
+"use client";
+
 import React from "react";
 import { Farmer, Produce } from "@/lib/mock-data";
 import { Sparkles, Calendar } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface WelcomeCardProps {
   farmer: Farmer;
@@ -18,7 +21,9 @@ export function WelcomeCard({
   latestDataDate,
   dataIsStale = true,
 }: WelcomeCardProps) {
-  const todayFormatted = new Date().toLocaleDateString("en-IN", {
+  const { t, language } = useLanguage();
+  const locale = language === "hi" ? "hi-IN" : language === "mr" ? "mr-IN" : "en-IN";
+  const todayFormatted = new Date().toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -42,16 +47,16 @@ export function WelcomeCard({
             <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
             <span>
               {dataIsStale
-                ? "KisanMarket AI • Historical APMC Benchmarks"
-                : "KisanMarket AI • Verified Market Intelligence"}
+                ? t("dashboard.welcomeBadgeStale")
+                : t("dashboard.welcomeBadgeLive")}
             </span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Namaste, {farmer.name} 👋
+            {t("dashboard.namaste", { name: farmer.name })} 👋
           </h1>
           <p className="text-sm text-teal-100/90 font-medium max-w-xl">
-            Compare verified mandi modal prices, logistics estimates, and freshness-validated sell insights across regional hubs.
+            {t("dashboard.welcomeSubtitle")}
           </p>
         </div>
 
@@ -59,8 +64,8 @@ export function WelcomeCard({
           <div className="flex items-center gap-1.5 text-xs text-teal-200 bg-teal-950/60 px-3 py-1.5 rounded-lg border border-teal-800/80">
             <Calendar className="w-3.5 h-3.5 text-emerald-400" />
             <span>
-              Today: {todayFormatted}
-              {latestDataDate ? ` • Data: ${latestDataDate}` : ""}
+              {t("dashboard.todayLabel")}: {todayFormatted}
+              {latestDataDate ? ` • ${t("dashboard.dataLabel")}: ${latestDataDate}` : ""}
             </span>
           </div>
           <span className="text-xs text-emerald-300 font-medium bg-emerald-950/80 px-3 py-1 rounded-lg border border-emerald-800/80">
@@ -71,7 +76,7 @@ export function WelcomeCard({
 
       <div className="mt-5 pt-4 border-t border-teal-800/80 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         <span className="text-xs font-bold uppercase tracking-wider text-teal-300 shrink-0">
-          Select Commodity:
+          {t("dashboard.selectCommodity")}
         </span>
         {commodities.map((c) => {
           const isSelected =
