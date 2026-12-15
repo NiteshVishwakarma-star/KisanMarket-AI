@@ -37,8 +37,35 @@ export function parseCropAnalysisInput(body: unknown): {
   const growthStage = sanitizePromptInput(b.growthStage, 80);
   const symptoms = sanitizePromptInput(b.symptoms, 500);
   const language = normalizeLanguage(b.language);
-  const imageDataUrl = typeof b.image === 'string' ? b.image : undefined;
-  const imageMimeType = typeof b.mimeType === 'string' ? b.mimeType : undefined;
+
+  let imageDataUrl: string | undefined;
+  if (b.image !== undefined && b.image !== null) {
+    if (typeof b.image !== 'string' || !b.image.trim()) {
+      return {
+        ok: false,
+        error: 'Uploaded image payload is empty or invalid.',
+      };
+    }
+    imageDataUrl = b.image.trim();
+  }
+
+  const rawImageMime = b.imageMimeType !== undefined ? b.imageMimeType : b.mimeType;
+  let imageMimeType: string | undefined;
+  if (rawImageMime !== undefined && rawImageMime !== null) {
+    if (typeof rawImageMime !== 'string' || !rawImageMime.trim()) {
+      return {
+        ok: false,
+        error: 'Uploaded image MIME type is invalid.',
+      };
+    }
+    if (!imageDataUrl) {
+      return {
+        ok: false,
+        error: 'Image metadata was provided without image data.',
+      };
+    }
+    imageMimeType = rawImageMime.trim();
+  }
 
   if (!imageDataUrl && !symptoms && !cropName) {
     return {
