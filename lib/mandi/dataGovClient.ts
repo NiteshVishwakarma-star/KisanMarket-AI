@@ -1,3 +1,4 @@
+import https from "node:https";
 import { getCachedValue, setCachedValue } from "@/lib/cache/serverCache";
 import { normalizeIsoDate } from "@/lib/mandi/freshness";
 import { logApiEvent, sanitizeText } from "@/lib/security/sanitize";
@@ -63,6 +64,52 @@ class UpstreamHttpError extends Error {
   }
 }
 
+function formatErrorDiagnostic(err: unknown): string {
+  if (!(err instanceof Error)) return "Network failure";
+  const parts: string[] = [err.message];
+  const cause = (err as Error & { cause?: { code?: string; message?: string; errno?: number } }).cause;
+  if (cause) {
+    if (cause.code) parts.push(`code=${cause.code}`);
+    if (cause.message && cause.message !== err.message) parts.push(cause.message);
+  }
+  return redactSecret(parts.join(" | "));
+}
+
+function httpsGetJson(
+  targetUrl: string,
+  timeoutMs = 12000
+): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      targetUrl,
+      {
+        family: 4,
+        timeout: timeoutMs,
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "KisanMarketAI/1.0 (+https://kisan-market-ai.vercel.app)",
+          Connection: "close",
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode || 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks).toString("utf8"),
+          });
+        });
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error(`HTTPS timeout after ${timeoutMs}ms`));
+    });
+    req.on("error", (err) => reject(err));
+  });
+}
+
 async function fetchDataGovWithRetry(
   url: string,
   maxRetries = 2
@@ -70,18 +117,11 @@ async function fetchDataGovWithRetry(
   let lastError: Error = new Error("Agmarknet request failed");
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const res = await fetch(url, {
-        method: "GET",
-        headers: {
-          Accept: "application/json",
-          "User-Agent": "KisanMarketAI/1.0 (+https://kisan-market-ai.vercel.app)",
-        },
-        signal: AbortSignal.timeout(12000),
-        cache: "no-store",
-      });
+      const res = await httpsGetJson(url, 12000);
 
       if (res.status === 429) {
-        const retrySec = Number(res.headers.get("Retry-After") || "2");
+        const retryHeader = res.headers["retry-after"];
+        const retrySec = Number((Array.isArray(retryHeader) ? retryHeader[0] : retryHeader) || "2");
         if (attempt < maxRetries) {
           await new Promise((r) => setTimeout(r, Math.min(retrySec, 4) * 1000));
           continue;
@@ -89,14 +129,13 @@ async function fetchDataGovWithRetry(
         throw new UpstreamHttpError(429, "HTTP 429: Rate limited by data.gov.in");
       }
 
-      if (!res.ok) {
+      if (res.status < 200 || res.status >= 300) {
         let errDetail = "";
         try {
-          const text = await res.text();
-          const parsed = JSON.parse(text) as { error?: string; message?: string };
-          errDetail = parsed.error || parsed.message || text.slice(0, 120);
+          const parsed = JSON.parse(res.body) as { error?: string; message?: string };
+          errDetail = parsed.error || parsed.message || res.body.slice(0, 120);
         } catch {
-          // ignore unparseable body
+          errDetail = res.body.slice(0, 120);
         }
         const msg = `HTTP ${res.status}${errDetail ? `: ${redactSecret(errDetail)}` : ""}`;
         if (res.status >= 500 && attempt < maxRetries) {
@@ -107,7 +146,7 @@ async function fetchDataGovWithRetry(
         throw new UpstreamHttpError(res.status, msg);
       }
 
-      const json = (await res.json()) as {
+      const json = JSON.parse(res.body) as {
         records?: DataGovRecordRaw[];
         error?: string;
         status?: string;
@@ -294,7 +333,7 @@ export async function fetchLiveAgmarknetRecords(options?: {
     };
   } catch (err) {
     const httpStatus = err instanceof UpstreamHttpError ? err.status : null;
-    const safeMsg = redactSecret(err instanceof Error ? err.message : "Network failure");
+    const safeMsg = formatErrorDiagnostic(err);
     logApiEvent("warn", "dataGovClient", "Live Agmarknet fetch failed", {
       httpStatus: httpStatus ?? undefined,
       diagnostic: safeMsg,
